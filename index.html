@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON STRIKER // High-Voltage Air Hockey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- PeerJS for Serverless WebRTC Online PvP -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Ambient Background Glow Layers -->
+    <div class="bg-grid"></div>
+    <div class="bg-vignette"></div>
+
+    <!-- Top Compact Telemetry Bar -->
+    <header class="top-bar">
+      <div class="brand-mini">
+        <span class="brand-dot"></span>
+        <span>NEON STRIKER</span>
+      </div>
+
+      <div class="scoreboard-pill" id="hudScoreboard">
+        <div class="score-side p2-side">
+          <span class="player-tag" id="p2NameTag">CPU</span>
+          <span class="score-num" id="p2Score">0</span>
+        </div>
+        <div class="score-divider">
+          <span class="target-label" id="targetScoreLabel">TO 7</span>
+        </div>
+        <div class="score-side p1-side">
+          <span class="score-num" id="p1Score">0</span>
+          <span class="player-tag" id="p1NameTag">YOU</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="net-badge hidden" id="netBadge" title="Online Connection Telemetry">
+          <span class="net-dot"></span>
+          <span id="netPingText">-- ms</span>
+        </div>
+        <button class="icon-btn" id="btnSound" title="Toggle Sound">🔊</button>
+        <button class="icon-btn" id="btnFullscreen" title="Toggle Fullscreen">⛶</button>
+        <button class="icon-btn" id="btnMenu" title="Main Menu / Pause">☰</button>
+      </div>
+    </header>
+
+    <!-- Main Playfield Stage -->
+    <main class="stage-wrap">
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Center Countdown / Event Banner Overlay -->
+        <div class="center-banner hidden" id="centerBanner">
+          <div class="banner-sub" id="bannerSub">GET READY</div>
+          <div class="banner-main" id="bannerMain">3</div>
+        </div>
+
+        <!-- Online Emote Quick Bar (visible during online matches) -->
+        <div class="emote-bar hidden" id="emoteBar">
+          <button class="emote-btn" data-emote="NICE SHOT!">⚡ NICE SHOT</button>
+          <button class="emote-btn" data-emote="CLOSE ONE!">🔥 CLOSE!</button>
+          <button class="emote-btn" data-emote="GG!">🏆 GG</button>
+        </div>
+
+        <!-- Incoming Emote Toast -->
+        <div class="emote-toast hidden" id="emoteToast"></div>
+      </div>
+    </main>
+
+    <!-- Main Menu / Lobby Overlay -->
+    <div class="modal-backdrop" id="menuModal">
+      <div class="glass-panel lobby-panel">
+        <div class="lobby-header">
+          <div class="title-eyebrow">CYBERNETIC AIR HOCKEY // 60FPS</div>
+          <h1 class="game-title">NEON <span>STRIKER</span></h1>
+        </div>
+
+        <!-- Mode Selector Tabs -->
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-tab active" data-mode="online">🌐 ONLINE PVP</button>
+          <button class="mode-tab" data-mode="ai">🤖 VS AI</button>
+          <button class="mode-tab" data-mode="local">👥 LOCAL 2P</button>
+        </div>
+
+        <!-- Tab Panels -->
+        <div class="tab-content">
+          <!-- ONLINE PVP PANEL -->
+          <section class="tab-pane active" id="pane-online">
+            <div class="online-grid">
+              <div class="online-card">
+                <h3>HOST ARENA</h3>
+                <p>Create a private P2P room and share the code or link with a friend.</p>
+                <button class="neon-btn primary full" id="btnCreateRoom">CREATE ROOM</button>
+                <div class="room-box hidden" id="hostRoomBox">
+                  <div class="room-code-row">
+                    <span class="room-code-label">ROOM CODE</span>
+                    <span class="room-code-val" id="hostRoomCode">------</span>
+                  </div>
+                  <div class="room-actions">
+                    <button class="neon-btn small" id="btnCopyCode">COPY CODE</button>
+                    <button class="neon-btn small" id="btnCopyLink">COPY LINK</button>
+                  </div>
+                  <div class="status-line" id="hostStatus">
+                    <span class="pulse-ring"></span>
+                    <span>Initializing signaling...</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="online-card">
+                <h3>JOIN ARENA</h3>
+                <p>Enter a 6-character room code to connect directly via WebRTC.</p>
+                <div class="join-input-row">
+                  <input
+                    type="text"
+                    id="joinRoomInput"
+                    maxlength="8"
+                    placeholder="ENTER CODE"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button class="neon-btn magenta" id="btnJoinRoom">JOIN</button>
+                </div>
+                <div class="status-line hidden" id="joinStatus">
+                  <span class="pulse-ring magenta"></span>
+                  <span id="joinStatusText">Connecting...</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="player-name-row">
+              <label for="playerNameInput">CALLSIGN</label>
+              <input type="text" id="playerNameInput" maxlength="12" value="STRIKER" />
+            </div>
+          </section>
+
+          <!-- VS AI PANEL -->
+          <section class="tab-pane" id="pane-ai">
+            <div class="setting-block">
+              <label>AI DIFFICULTY</label>
+              <div class="pill-group" id="aiDiffGroup">
+                <button class="pill-btn" data-diff="easy">ROOKIE</button>
+                <button class="pill-btn active" data-diff="pro">CYBER PRO</button>
+                <button class="pill-btn" data-diff="nightmare">NIGHTMARE</button>
+              </div>
+            </div>
+            <p class="mode-hint">Control your striker with Mouse, Touch, or WASD / Arrow Keys. Smash into the puck while moving forward for Hyper Shots!</p>
+            <button class="neon-btn primary full big" id="btnStartAI">LAUNCH VS AI</button>
+          </section>
+
+          <!-- LOCAL 2P PANEL -->
+          <section class="tab-pane" id="pane-local">
+            <p class="mode-hint">
+              <strong>Touchscreen:</strong> Each player drags their own half simultaneously.<br />
+              <strong>Desktop:</strong> P1 (Bottom) uses <strong>WASD</strong> or Mouse/Drag; P2 (Top) uses <strong>Arrow Keys</strong>.
+            </p>
+            <button class="neon-btn primary full big" id="btnStartLocal">START LOCAL DUEL</button>
+          </section>
+        </div>
+
+        <!-- Shared Arena Settings -->
+        <div class="shared-settings">
+          <div class="setting-col">
+            <label>ARENA THEME</label>
+            <select id="themeSelect">
+              <option value="cyber">Cyber Cyan / Magenta</option>
+              <option value="solar">Solar Flare / Ice</option>
+              <option value="toxic">Toxic Matrix / Gold</option>
+              <option value="hyper">Hyper Violet / Crimson</option>
+            </select>
+          </div>
+          <div class="setting-col">
+            <label>GOALS TO WIN</label>
+            <select id="scoreSelect">
+              <option value="5">5 GOALS</option>
+              <option value="7" selected>7 GOALS</option>
+              <option value="10">10 GOALS</option>
+            </select>
+          </div>
+          <div class="setting-col">
+            <label>RULESET</label>
+            <select id="rulesSelect">
+              <option value="classic">Classic Pure</option>
+              <option value="arcade">Arcade Overdrive</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="neon-btn ghost full hidden" id="btnResumeGame">RESUME CURRENT MATCH</button>
+      </div>
+    </div>
+
+    <!-- Victory / Post-Match Overlay -->
+    <div class="modal-backdrop hidden" id="victoryModal">
+      <div class="glass-panel victory-panel">
+        <div class="victory-badge" id="victoryBadge">MATCH COMPLETE</div>
+        <h2 class="victory-title" id="victoryTitle">VICTORY</h2>
+        <div class="victory-score" id="victoryScore">7 - 4</div>
+        <div class="victory-stats" id="victoryStats"></div>
+        <div class="victory-actions">
+          <button class="neon-btn primary" id="btnRematch">REMATCH</button>
+          <button class="neon-btn ghost" id="btnBackToMenu">MAIN MENU</button>
+        </div>
+        <div class="status-line hidden" id="rematchStatus">Waiting for opponent...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js" defer></script>
+  <script src="js/physics.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="js/network.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>
