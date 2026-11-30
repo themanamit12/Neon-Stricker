@@ -594,10 +594,10 @@ class HockeySimulation {
 
   _updateAI(dt, difficulty, playerNum = 2) {
     const cfg = {
-      easy: { speed: 380, reactY: ARENA.H * 0.44, aggression: 0.35, jitter: 28 },
-      pro: { speed: 680, reactY: ARENA.H * 0.52, aggression: 0.72, jitter: 10 },
-      nightmare: { speed: 1020, reactY: ARENA.H * 0.56, aggression: 0.96, jitter: 2 },
-    }[difficulty] || { speed: 660, reactY: ARENA.H * 0.5, aggression: 0.7, jitter: 10 };
+      easy: { speed: 310, reactY: ARENA.H * 0.44, aggression: 0.35, jitter: 28 },
+      pro: { speed: 540, reactY: ARENA.H * 0.52, aggression: 0.72, jitter: 10 },
+      nightmare: { speed: 820, reactY: ARENA.H * 0.56, aggression: 0.96, jitter: 2 },
+    }[difficulty] || { speed: 540, reactY: ARENA.H * 0.5, aggression: 0.7, jitter: 10 };
 
     // Work in top-half coordinates by mirroring P1 vertically
     const isBottom = playerNum === 1;
