@@ -1,8 +1,12 @@
-// Serverless WebRTC Online PvP Manager using PeerJS
+// Serverless WebRTC Online PvP Manager (PeerJS) + Supabase Public Room Directory
 // Host = Player 1 (Authoritative Physics), Guest = Player 2 (Mirrored Perspective)
 
 const ROOM_PREFIX = 'neon-striker-pvp-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const SUPABASE_URL = 'https://oxlfajmrshcjlizcaajn.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_wudAh3Ap8aCmCMxqN9wenw_KnzeFm4z';
+const ROOM_TABLE_ENDPOINT = `${SUPABASE_URL}/rest/v1/neon_striker_rooms`;
 
 class NeonNetwork {
   constructor(callbacks = {}) {
@@ -14,8 +18,85 @@ class NeonNetwork {
     this.connected = false;
     this.pingMs = 0;
     this.pingInterval = null;
+    this.heartbeatInterval = null;
     this.txSeq = 0;
     this.rxSeq = 0;
+  }
+
+  _supabaseHeaders(extra = {}) {
+    return {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      ...extra,
+    };
+  }
+
+  async listOpenRooms() {
+    const cutoff = new Date(Date.now() - 95 * 1000).toISOString();
+    const url =
+      `${ROOM_TABLE_ENDPOINT}?select=code,host_name,theme,target_score,ruleset,updated_at` +
+      `&status=eq.waiting&updated_at=gt.${encodeURIComponent(cutoff)}` +
+      `&order=updated_at.desc&limit=15`;
+
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: this._supabaseHeaders(),
+    });
+    if (!res.ok) throw new Error('Could not fetch room list');
+    return res.json();
+  }
+
+  async _publishRoom(code, hostName, matchConfig) {
+    const cfg = typeof matchConfig === 'function' ? matchConfig() : matchConfig || {};
+    try {
+      await fetch(ROOM_TABLE_ENDPOINT, {
+        method: 'POST',
+        headers: this._supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+        body: JSON.stringify({
+          code,
+          host_name: (hostName || 'HOST').slice(0, 16),
+          theme: cfg.theme || 'cyber',
+          target_score: cfg.targetScore || 7,
+          ruleset: cfg.ruleset || 'classic',
+          status: 'waiting',
+          updated_at: new Date().toISOString(),
+        }),
+      });
+    } catch (_) {
+      // Room still works via manual code even if directory network fails
+    }
+  }
+
+  async _updateRoomStatus(code, status, keepalive = false) {
+    if (!code) return;
+    try {
+      await fetch(`${ROOM_TABLE_ENDPOINT}?code=eq.${encodeURIComponent(code)}`, {
+        method: 'PATCH',
+        keepalive,
+        headers: this._supabaseHeaders(),
+        body: JSON.stringify({
+          status,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+    } catch (_) {}
+  }
+
+  _startHeartbeat(code) {
+    this._stopHeartbeat();
+    this.heartbeatInterval = setInterval(() => {
+      if (this.role === 'host' && this.roomCode === code && !this.connected) {
+        this._updateRoomStatus(code, 'waiting');
+      }
+    }, 20000);
+  }
+
+  _stopHeartbeat() {
+    if (this.heartbeatInterval) {
+      clearInterval(this.heartbeatInterval);
+      this.heartbeatInterval = null;
+    }
   }
 
   _generateCode(len = 6) {
@@ -48,7 +129,8 @@ class NeonNetwork {
 
     this.role = 'host';
     this.roomCode = this._generateCode(6);
-    const peerId = ROOM_PREFIX + this.roomCode;
+    const code = this.roomCode;
+    const peerId = ROOM_PREFIX + code;
 
     this._emitStatus('Connecting to signaling server...');
 
@@ -59,7 +141,11 @@ class NeonNetwork {
 
     this.peer.on('open', () => {
       this._emitStatus('Waiting for challenger to join...');
-      this.callbacks.onRoomCreated?.(this.roomCode);
+      this._publishRoom(code, playerName, matchConfig).then(() => {
+        this.callbacks.onDirectoryUpdated?.();
+      });
+      this._startHeartbeat(code);
+      this.callbacks.onRoomCreated?.(code);
     });
 
     this.peer.on('connection', (conn) => {
@@ -72,14 +158,13 @@ class NeonNetwork {
 
     this.peer.on('error', (err) => {
       if (err.type === 'unavailable-id') {
-        // Collision on random code; retry automatically
         this.createRoom(playerName, matchConfig);
         return;
       }
       this.callbacks.onError?.(this._formatPeerError(err));
     });
 
-    return this.roomCode;
+    return code;
   }
 
   joinRoom(code, playerName) {
@@ -133,7 +218,10 @@ class NeonNetwork {
       this.rxSeq = 0;
       this._startPingLoop();
 
-      if (this.role === 'guest') {
+      if (this.role === 'host') {
+        this._stopHeartbeat();
+        this._updateRoomStatus(this.roomCode, 'playing');
+      } else if (this.role === 'guest') {
         this.send({ type: 'hello', name: playerName });
       }
       this._emitStatus('P2P Link Established!');
@@ -174,7 +262,7 @@ class NeonNetwork {
 
       if (msg.type === 'state' || msg.type === 'input') {
         if (typeof msg.seq === 'number') {
-          if (msg.seq <= this.rxSeq) return; // Drop out-of-order stale UDP-like packet
+          if (msg.seq <= this.rxSeq) return;
           this.rxSeq = msg.seq;
         }
       }
@@ -185,6 +273,9 @@ class NeonNetwork {
       if (this.connected) {
         this.connected = false;
         this._stopPingLoop();
+        if (this.role === 'host' && this.roomCode) {
+          this._updateRoomStatus(this.roomCode, 'closed');
+        }
         this.callbacks.onDisconnect?.('Opponent disconnected.');
       }
     });
@@ -198,9 +289,7 @@ class NeonNetwork {
     if (this.conn && this.conn.open) {
       try {
         this.conn.send(payload);
-      } catch (_) {
-        // Ignore transient send errors on closing channels
-      }
+      } catch (_) {}
     }
   }
 
@@ -278,7 +367,7 @@ class NeonNetwork {
   _formatPeerError(err) {
     switch (err?.type) {
       case 'peer-unavailable':
-        return 'Room not found. Check the code and ensure host is waiting.';
+        return 'Room not found or host left.';
       case 'network':
       case 'server-error':
         return 'Signaling server unreachable. Check your internet connection.';
@@ -289,8 +378,18 @@ class NeonNetwork {
     }
   }
 
+  closeHostedRoomBeacon() {
+    if (this.role === 'host' && this.roomCode) {
+      this._updateRoomStatus(this.roomCode, 'closed', true);
+    }
+  }
+
   disconnect() {
     this._stopPingLoop();
+    this._stopHeartbeat();
+    if (this.role === 'host' && this.roomCode) {
+      this._updateRoomStatus(this.roomCode, 'closed');
+    }
     this.connected = false;
     this.role = null;
     this.roomCode = '';

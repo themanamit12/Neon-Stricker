@@ -150,6 +150,7 @@
                     <span class="pulse-ring"></span>
                     <span>Initializing signaling...</span>
                   </div>
+                  <button class="neon-btn small ghost full" id="btnCancelRoom">CANCEL ROOM</button>
                 </div>
               </div>
 
@@ -158,7 +159,7 @@
                   <h3>JOIN ARENA</h3>
                   <span class="card-tag magenta">P2</span>
                 </div>
-                <p>Enter a friend's 6-character code to connect live.</p>
+                <p>Enter a friend's 6-character code or tap a live room below.</p>
                 <div class="join-input-row">
                   <input
                     type="text"
@@ -174,6 +175,20 @@
                   <span class="pulse-ring magenta"></span>
                   <span id="joinStatusText">Connecting...</span>
                 </div>
+              </div>
+            </div>
+
+            <!-- Live Public Room List -->
+            <div class="room-browser">
+              <div class="room-browser-head">
+                <div class="rb-title">
+                  <span class="live-dot"></span>
+                  <span>OPEN ROOMS TO JOIN</span>
+                </div>
+                <button class="neon-btn small" id="btnRefreshRooms" title="Refresh Open Rooms">↻ REFRESH</button>
+              </div>
+              <div class="room-list" id="roomList">
+                <div class="room-empty">Scanning for live arenas...</div>
               </div>
             </div>
           </section>

@@ -42,10 +42,13 @@
   const hostStatus = document.getElementById('hostStatus');
   const btnCopyCode = document.getElementById('btnCopyCode');
   const btnCopyLink = document.getElementById('btnCopyLink');
+  const btnCancelRoom = document.getElementById('btnCancelRoom');
   const joinRoomInput = document.getElementById('joinRoomInput');
   const btnJoinRoom = document.getElementById('btnJoinRoom');
   const joinStatus = document.getElementById('joinStatus');
   const joinStatusText = document.getElementById('joinStatusText');
+  const btnRefreshRooms = document.getElementById('btnRefreshRooms');
+  const roomListEl = document.getElementById('roomList');
 
   // Victory UI
   const victoryBadge = document.getElementById('victoryBadge');
@@ -170,6 +173,9 @@
       hostRoomCode.textContent = code;
       hostRoomBox.classList.remove('hidden');
     },
+    onDirectoryUpdated: () => {
+      refreshRoomDirectory();
+    },
     onStatus: (text) => {
       if (net.role === 'host') {
         hostStatus.querySelector('span:last-child').textContent = text;
@@ -230,6 +236,80 @@
   window.addEventListener('resize', handleResize);
   handleResize();
   startAttractDemo();
+
+  // Open Room Directory Rendering & Auto-Refresh
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }[ch]));
+  }
+
+  async function refreshRoomDirectory() {
+    if (!roomListEl) return;
+    try {
+      const rooms = await net.listOpenRooms();
+      if (!rooms || rooms.length === 0) {
+        roomListEl.innerHTML = '<div class="room-empty">No open rooms right now — create one above!</div>';
+        return;
+      }
+
+      roomListEl.innerHTML = rooms
+        .map((r) => {
+          const isMine = net.role === 'host' && net.roomCode === r.code;
+          const themeCol = (THEMES[r.theme] && THEMES[r.theme].p1) || '#00f3ff';
+          const modeTxt = r.ruleset === 'arcade' ? 'OVERDRIVE' : 'CLASSIC';
+          const actionHtml = isMine
+            ? '<span class="card-tag cyan">YOUR ROOM</span>'
+            : `<button class="neon-btn small magenta join-listed-btn" data-code="${escapeHtml(r.code)}">JOIN</button>`;
+          return `
+            <div class="room-item">
+              <div class="room-item-info">
+                <div class="room-item-top">
+                  <span class="sw-dot" style="background:${themeCol};box-shadow:0 0 8px ${themeCol};display:inline-block;width:8px;height:8px;border-radius:50%;"></span>
+                  <span>${escapeHtml(r.host_name)}</span>
+                  <span class="room-item-code">#${escapeHtml(r.code)}</span>
+                </div>
+                <div class="room-item-meta">TO ${Number(r.target_score) || 7} • ${modeTxt}</div>
+              </div>
+              ${actionHtml}
+            </div>
+          `;
+        })
+        .join('');
+
+      roomListEl.querySelectorAll('.join-listed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          audio.playClick();
+          const code = btn.dataset.code;
+          joinRoomInput.value = code;
+          localName = (playerNameInput.value || 'CHALLENGER').trim().toUpperCase();
+          try {
+            net.joinRoom(code, localName);
+          } catch (err) {
+            joinStatus.classList.remove('hidden');
+            joinStatusText.textContent = err.message;
+          }
+        });
+      });
+    } catch (_) {
+      roomListEl.innerHTML = '<div class="room-empty">Unable to reach room directory. Use a room code above.</div>';
+    }
+  }
+
+  refreshRoomDirectory();
+  setInterval(() => {
+    if (!menuModal.classList.contains('hidden')) {
+      refreshRoomDirectory();
+    }
+  }, 5000);
+
+  window.addEventListener('pagehide', () => net.closeHostedRoomBeacon());
+  window.addEventListener('beforeunload', () => net.closeHostedRoomBeacon());
 
   // Check URL ?room=XXXXXX deep link
   const params = new URLSearchParams(window.location.search);
@@ -426,6 +506,20 @@
     navigator.clipboard?.writeText(url.toString());
     btnCopyLink.textContent = 'LINK COPIED!';
     setTimeout(() => (btnCopyLink.textContent = 'COPY LINK'), 1400);
+  });
+
+  btnCancelRoom.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    net.disconnect();
+    hostRoomBox.classList.add('hidden');
+    refreshRoomDirectory();
+  });
+
+  btnRefreshRooms.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    refreshRoomDirectory();
   });
 
   // Online: Join Room
