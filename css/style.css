@@ -420,11 +420,141 @@ html, body {
   box-shadow: 0 0 22px rgba(93, 255, 184, 0.45);
 }
 
+/* Pilot Profile & Avatar Picker */
+.hud-avatar {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.profile-card {
+  background: rgba(4, 9, 20, 0.85);
+  border: 1px solid rgba(0, 243, 255, 0.24);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.profile-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 2px solid var(--cyan);
+  background: radial-gradient(circle at 30% 30%, rgba(0, 243, 255, 0.25), rgba(8, 15, 34, 0.95));
+  font-size: 1.65rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 0 16px rgba(0, 243, 255, 0.28);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.avatar-btn:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 22px rgba(0, 243, 255, 0.45);
+}
+
+.avatar-edit-dot {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--cyan);
+  color: #040814;
+  font-size: 0.65rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
+.profile-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.profile-fields label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+}
+
+.profile-fields input {
+  width: 100%;
+  padding: 6px 10px;
+  text-transform: uppercase;
+  font-size: 0.88rem;
+}
+
+.career-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 212, 71, 0.1);
+  border: 1px solid rgba(255, 212, 71, 0.35);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.avatar-opt {
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 15, 32, 0.85);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.14s ease;
+}
+
+.avatar-opt .av-emo {
+  font-size: 1.35rem;
+}
+
+.avatar-opt .av-lbl {
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.avatar-opt.active {
+  color: #fff;
+  border-color: var(--cyan);
+  background: rgba(0, 243, 255, 0.16);
+  box-shadow: 0 0 12px rgba(0, 243, 255, 0.28);
+}
+
 /* Mode Selector Cards */
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   margin-bottom: 16px;
 }
 
@@ -1089,6 +1219,103 @@ input[type="text"]:focus {
   margin-top: 0;
 }
 
+/* Fight History Panel */
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.hist-stat {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: rgba(5, 10, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.hist-stat span {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+}
+
+.hist-stat strong {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  color: #fff;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(5, 10, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hist-players {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.hist-meta {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.hist-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hist-score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #fff;
+}
+
+.res-badge {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.res-badge.win {
+  color: #5dffb8;
+  background: rgba(93, 255, 184, 0.14);
+  border: 1px solid rgba(93, 255, 184, 0.4);
+}
+
+.res-badge.loss {
+  color: var(--magenta);
+  background: rgba(255, 42, 133, 0.14);
+  border: 1px solid rgba(255, 42, 133, 0.4);
+}
+
 .hidden {
   display: none !important;
 }
@@ -1124,12 +1351,17 @@ input[type="text"]:focus {
     height: 44px;
   }
 
+  .mode-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .online-grid,
   .local-cards,
   .setting-row-two {
     grid-template-columns: 1fr;
   }
 
+  .history-summary,
   .swatch-group {
     grid-template-columns: repeat(2, 1fr);
   }

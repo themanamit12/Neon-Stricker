@@ -18,6 +18,8 @@
   const p2ScoreEl = document.getElementById('p2Score');
   const p1NameTag = document.getElementById('p1NameTag');
   const p2NameTag = document.getElementById('p2NameTag');
+  const p1AvatarBadge = document.getElementById('p1AvatarBadge');
+  const p2AvatarBadge = document.getElementById('p2AvatarBadge');
   const targetScoreLabel = document.getElementById('targetScoreLabel');
 
   const netBadge = document.getElementById('netBadge');
@@ -34,6 +36,13 @@
   const btnQuitMatch = document.getElementById('btnQuitMatch');
 
   const playerNameInput = document.getElementById('playerNameInput');
+  const btnToggleAvatars = document.getElementById('btnToggleAvatars');
+  const selectedAvatarIcon = document.getElementById('selectedAvatarIcon');
+  const avatarPicker = document.getElementById('avatarPicker');
+  const careerPill = document.getElementById('careerPill');
+  const historySummary = document.getElementById('historySummary');
+  const historyList = document.getElementById('historyList');
+  const btnClearHistory = document.getElementById('btnClearHistory');
 
   // Online UI
   const btnCreateRoom = document.getElementById('btnCreateRoom');
@@ -59,6 +68,20 @@
   const btnBackToMenu = document.getElementById('btnBackToMenu');
   const rematchStatus = document.getElementById('rematchStatus');
 
+  // Avatars & Local Storage Keys
+  const AVATARS = {
+    volt: { icon: '⚡', label: 'VOLT' },
+    cyberfox: { icon: '🦊', label: 'KITSUNE' },
+    dragon: { icon: '🐉', label: 'WYRM' },
+    phantom: { icon: '👾', label: 'PHANTOM' },
+    mecha: { icon: '🤖', label: 'MECHA' },
+    blaze: { icon: '🔥', label: 'INFERNO' },
+    reaper: { icon: '💀', label: 'REAPER' },
+    nova: { icon: '🛸', label: 'NOVA' },
+  };
+  const PROFILE_KEY = 'neon_striker_profile_v1';
+  const HISTORY_KEY = 'neon_striker_history_v1';
+
   // App State
   let gameMode = 'none'; // 'none' | 'ai' | 'local' | 'online_host' | 'online_guest'
   let aiDifficulty = 'pro';
@@ -67,7 +90,10 @@
   let selectedRules = 'classic';
   let paused = false;
   let localName = 'STRIKER';
+  let selectedAvatar = 'volt';
   let opponentName = 'CPU';
+  let opponentAvatar = 'mecha';
+  let matchRecorded = false;
   let bannerTimer = 0;
   let emoteTimer = 0;
   let lastCountdownShown = -1;
@@ -162,10 +188,155 @@
     centerBanner.classList.add('hidden');
     p1NameTag.textContent = 'DEMO 1';
     p2NameTag.textContent = 'DEMO 2';
+    p1AvatarBadge.textContent = '⚡';
+    p2AvatarBadge.textContent = '🤖';
     targetScoreLabel.textContent = 'ATTRACT';
     p1ScoreEl.textContent = '0';
     p2ScoreEl.textContent = '0';
   }
+
+  // --- Player Identity & Fight History Persistence ---
+  function getAvatarIcon(id) {
+    return (AVATARS[id] && AVATARS[id].icon) || AVATARS.volt.icon;
+  }
+
+  function loadProfile() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+      if (saved.name && typeof saved.name === 'string') {
+        localName = saved.name.trim().toUpperCase().slice(0, 12) || 'STRIKER';
+      }
+      if (saved.avatar && AVATARS[saved.avatar]) {
+        selectedAvatar = saved.avatar;
+      }
+    } catch (_) {}
+    playerNameInput.value = localName;
+    selectedAvatarIcon.textContent = getAvatarIcon(selectedAvatar);
+    renderAvatarPicker();
+  }
+
+  function saveProfile() {
+    localName = (playerNameInput.value || 'STRIKER').trim().toUpperCase().slice(0, 12) || 'STRIKER';
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: localName, avatar: selectedAvatar }));
+    } catch (_) {}
+  }
+
+  function renderAvatarPicker() {
+    if (!avatarPicker) return;
+    avatarPicker.innerHTML = Object.entries(AVATARS)
+      .map(
+        ([id, av]) => `
+        <button type="button" class="avatar-opt ${id === selectedAvatar ? 'active' : ''}" data-avatar="${id}">
+          <span class="av-emo">${av.icon}</span>
+          <span class="av-lbl">${av.label}</span>
+        </button>`
+      )
+      .join('');
+
+    avatarPicker.querySelectorAll('.avatar-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        audio.playClick();
+        selectedAvatar = btn.dataset.avatar;
+        selectedAvatarIcon.textContent = getAvatarIcon(selectedAvatar);
+        saveProfile();
+        renderAvatarPicker();
+        avatarPicker.classList.add('hidden');
+      });
+    });
+  }
+
+  function loadHistory() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function formatAgo(ts) {
+    const mins = Math.floor((Date.now() - ts) / 60000);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  }
+
+  function renderFightHistory() {
+    const list = loadHistory();
+    const wins = list.filter((f) => f.won).length;
+    const losses = list.length - wins;
+    const winPct = list.length ? Math.round((wins / list.length) * 100) : 0;
+    const bestSpd = list.reduce((m, f) => Math.max(m, f.topSpeed || 0), 0);
+
+    if (careerPill) careerPill.textContent = `${wins}W - ${losses}L`;
+
+    if (historySummary) {
+      historySummary.innerHTML = `
+        <div class="hist-stat"><span>WINS</span><strong>${wins}</strong></div>
+        <div class="hist-stat"><span>LOSSES</span><strong>${losses}</strong></div>
+        <div class="hist-stat"><span>WIN %</span><strong>${winPct}%</strong></div>
+        <div class="hist-stat"><span>BEST SPD</span><strong>${bestSpd}</strong></div>
+      `;
+    }
+
+    if (!historyList) return;
+    if (list.length === 0) {
+      historyList.innerHTML = '<div class="room-empty">No fights recorded yet. Play a match!</div>';
+      return;
+    }
+
+    historyList.innerHTML = list
+      .map((f) => {
+        const resCls = f.won ? 'win' : 'loss';
+        const resTxt = f.mode === 'LOCAL' ? (f.won ? 'P1 WIN' : 'P2 WIN') : f.won ? 'WIN' : 'LOSS';
+        return `
+          <div class="history-item">
+            <div>
+              <div class="hist-players">
+                <span>${getAvatarIcon(f.myAvatar)} ${escapeHtml(f.myName)}</span>
+                <span style="color:var(--text-dim)">vs</span>
+                <span>${getAvatarIcon(f.oppAvatar)} ${escapeHtml(f.oppName)}</span>
+              </div>
+              <div class="hist-meta">${escapeHtml(f.mode)} • ${escapeHtml(f.ruleset.toUpperCase())} • ${formatAgo(f.ts)}</div>
+            </div>
+            <div class="hist-right">
+              <span class="hist-score">${f.myScore} - ${f.oppScore}</span>
+              <span class="res-badge ${resCls}">${resTxt}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function recordFight(entry) {
+    const list = loadHistory();
+    list.unshift(entry);
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
+    } catch (_) {}
+    renderFightHistory();
+  }
+
+  btnToggleAvatars?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    avatarPicker.classList.toggle('hidden');
+  });
+
+  playerNameInput.addEventListener('input', saveProfile);
+  btnClearHistory?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+    } catch (_) {}
+    renderFightHistory();
+  });
 
   // Network setup
   const net = new NeonNetwork({
@@ -186,6 +357,7 @@
     },
     onPeerReady: (info) => {
       opponentName = (info.opponentName || 'CHALLENGER').toUpperCase();
+      opponentAvatar = AVATARS[info.opponentAvatar] ? info.opponentAvatar : 'volt';
       if (net.role === 'host') {
         startOnlineHostMatch();
       } else {
@@ -235,6 +407,8 @@
   }
   window.addEventListener('resize', handleResize);
   handleResize();
+  loadProfile();
+  renderFightHistory();
   startAttractDemo();
 
   // Open Room Directory Rendering & Auto-Refresh
@@ -270,7 +444,7 @@
               <div class="room-item-info">
                 <div class="room-item-top">
                   <span class="sw-dot" style="background:${themeCol};box-shadow:0 0 8px ${themeCol};display:inline-block;width:8px;height:8px;border-radius:50%;"></span>
-                  <span>${escapeHtml(r.host_name)}</span>
+                  <span>${getAvatarIcon(r.host_avatar)} ${escapeHtml(r.host_name)}</span>
                   <span class="room-item-code">#${escapeHtml(r.code)}</span>
                 </div>
                 <div class="room-item-meta">TO ${Number(r.target_score) || 7} • ${modeTxt}</div>
@@ -288,8 +462,9 @@
           const code = btn.dataset.code;
           joinRoomInput.value = code;
           localName = (playerNameInput.value || 'CHALLENGER').trim().toUpperCase();
+          saveProfile();
           try {
-            net.joinRoom(code, localName);
+            net.joinRoom(code, localName, selectedAvatar);
           } catch (err) {
             joinStatus.classList.remove('hidden');
             joinStatusText.textContent = err.message;
@@ -444,12 +619,14 @@
     audio.unlock();
     audio.playClick();
     net.disconnect();
+    saveProfile();
     gameMode = 'ai';
     paused = false;
-    localName = (playerNameInput.value || 'YOU').trim().toUpperCase();
+    matchRecorded = false;
     opponentName = `CPU (${aiDifficulty.toUpperCase()})`;
+    opponentAvatar = 'mecha';
     renderer.setFlipPerspective(false);
-    initMatchHUD(localName, opponentName, false);
+    initMatchHUD(localName, selectedAvatar, opponentName, opponentAvatar, false);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
@@ -463,10 +640,14 @@
     audio.unlock();
     audio.playClick();
     net.disconnect();
+    saveProfile();
     gameMode = 'local';
     paused = false;
+    matchRecorded = false;
+    opponentName = 'PLAYER 2';
+    opponentAvatar = 'blaze';
     renderer.setFlipPerspective(false);
-    initMatchHUD('PLAYER 1', 'PLAYER 2', false);
+    initMatchHUD(localName, selectedAvatar, opponentName, opponentAvatar, false);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
@@ -479,9 +660,9 @@
   btnCreateRoom.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
-    localName = (playerNameInput.value || 'HOST').trim().toUpperCase();
+    saveProfile();
     try {
-      net.createRoom(localName, () => ({
+      net.createRoom(localName, selectedAvatar, () => ({
         theme: selectedTheme,
         targetScore: selectedScore,
         ruleset: selectedRules,
@@ -526,10 +707,10 @@
   btnJoinRoom.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
-    localName = (playerNameInput.value || 'CHALLENGER').trim().toUpperCase();
+    saveProfile();
     const code = joinRoomInput.value;
     try {
-      net.joinRoom(code, localName);
+      net.joinRoom(code, localName, selectedAvatar);
     } catch (err) {
       joinStatus.classList.remove('hidden');
       joinStatusText.textContent = err.message;
@@ -556,6 +737,7 @@
     audio.unlock();
     audio.playClick();
     if (gameMode === 'ai' || gameMode === 'local') {
+      matchRecorded = false;
       sim.resetMatch(selectedScore, selectedRules);
       sim.startCountdown(0);
       renderer.clearEffects();
@@ -590,10 +772,11 @@
   function startOnlineHostMatch() {
     gameMode = 'online_host';
     paused = false;
+    matchRecorded = false;
     localRematchWanted = false;
     remoteRematchWanted = false;
     renderer.setFlipPerspective(false);
-    initMatchHUD(`${localName} (YOU)`, opponentName, true);
+    initMatchHUD(`${localName} (YOU)`, selectedAvatar, opponentName, opponentAvatar, true);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
@@ -605,11 +788,12 @@
   function startOnlineGuestMatch() {
     gameMode = 'online_guest';
     paused = false;
+    matchRecorded = false;
     localRematchWanted = false;
     remoteRematchWanted = false;
     netTarget.valid = false;
     renderer.setFlipPerspective(true);
-    initMatchHUD(opponentName, `${localName} (YOU)`, true);
+    initMatchHUD(opponentName, opponentAvatar, `${localName} (YOU)`, selectedAvatar, true);
     sim.resetMatch(selectedScore, selectedRules);
     sim.phase = 'countdown';
     renderer.clearEffects();
@@ -618,9 +802,11 @@
     victoryModal.classList.add('hidden');
   }
 
-  function initMatchHUD(p1Label, p2Label, isOnline) {
+  function initMatchHUD(p1Label, p1Av, p2Label, p2Av, isOnline) {
     p1NameTag.textContent = p1Label;
     p2NameTag.textContent = p2Label;
+    p1AvatarBadge.textContent = getAvatarIcon(p1Av);
+    p2AvatarBadge.textContent = getAvatarIcon(p2Av);
     targetScoreLabel.textContent = `TO ${selectedScore}`;
     p1ScoreEl.textContent = '0';
     p2ScoreEl.textContent = '0';
@@ -849,6 +1035,24 @@
     const myScore = isGuest ? sim.score2 : sim.score1;
     const oppScore = isGuest ? sim.score1 : sim.score2;
     victoryScore.textContent = gameMode === 'local' ? `${sim.score1} - ${sim.score2}` : `${myScore} - ${oppScore}`;
+
+    if (!matchRecorded) {
+      matchRecorded = true;
+      const modeTag = gameMode.startsWith('online') ? 'ONLINE' : gameMode === 'local' ? 'LOCAL' : 'VS AI';
+      recordFight({
+        ts: Date.now(),
+        mode: modeTag,
+        ruleset: selectedRules,
+        myName: localName,
+        myAvatar: selectedAvatar,
+        oppName: opponentName,
+        oppAvatar: opponentAvatar,
+        myScore: gameMode === 'local' ? sim.score1 : myScore,
+        oppScore: gameMode === 'local' ? sim.score2 : oppScore,
+        won: gameMode === 'local' ? winnerNum === 1 : won,
+        topSpeed: sim.stats.topSpeed,
+      });
+    }
     victoryStats.innerHTML = `
       <div>TOP SPEED<br><strong>${sim.stats.topSpeed} px/s</strong></div>
       <div>HYPER SHOTS<br><strong>${sim.stats.hyperShots}</strong></div>

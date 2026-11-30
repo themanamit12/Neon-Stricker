@@ -35,7 +35,7 @@ class NeonNetwork {
   async listOpenRooms() {
     const cutoff = new Date(Date.now() - 95 * 1000).toISOString();
     const url =
-      `${ROOM_TABLE_ENDPOINT}?select=code,host_name,theme,target_score,ruleset,updated_at` +
+      `${ROOM_TABLE_ENDPOINT}?select=code,host_name,host_avatar,theme,target_score,ruleset,updated_at` +
       `&status=eq.waiting&updated_at=gt.${encodeURIComponent(cutoff)}` +
       `&order=updated_at.desc&limit=15`;
 
@@ -47,7 +47,7 @@ class NeonNetwork {
     return res.json();
   }
 
-  async _publishRoom(code, hostName, matchConfig) {
+  async _publishRoom(code, hostName, hostAvatar, matchConfig) {
     const cfg = typeof matchConfig === 'function' ? matchConfig() : matchConfig || {};
     try {
       await fetch(ROOM_TABLE_ENDPOINT, {
@@ -56,6 +56,7 @@ class NeonNetwork {
         body: JSON.stringify({
           code,
           host_name: (hostName || 'HOST').slice(0, 16),
+          host_avatar: hostAvatar || 'volt',
           theme: cfg.theme || 'cyber',
           target_score: cfg.targetScore || 7,
           ruleset: cfg.ruleset || 'classic',
@@ -123,7 +124,7 @@ class NeonNetwork {
     }
   }
 
-  createRoom(playerName, matchConfig) {
+  createRoom(playerName, playerAvatar, matchConfig) {
     this.disconnect();
     this._ensurePeerJS();
 
@@ -141,7 +142,7 @@ class NeonNetwork {
 
     this.peer.on('open', () => {
       this._emitStatus('Waiting for challenger to join...');
-      this._publishRoom(code, playerName, matchConfig).then(() => {
+      this._publishRoom(code, playerName, playerAvatar, matchConfig).then(() => {
         this.callbacks.onDirectoryUpdated?.();
       });
       this._startHeartbeat(code);
@@ -153,12 +154,12 @@ class NeonNetwork {
         conn.close();
         return;
       }
-      this._setupConnection(conn, playerName, matchConfig);
+      this._setupConnection(conn, playerName, playerAvatar, matchConfig);
     });
 
     this.peer.on('error', (err) => {
       if (err.type === 'unavailable-id') {
-        this.createRoom(playerName, matchConfig);
+        this.createRoom(playerName, playerAvatar, matchConfig);
         return;
       }
       this.callbacks.onError?.(this._formatPeerError(err));
@@ -167,7 +168,7 @@ class NeonNetwork {
     return code;
   }
 
-  joinRoom(code, playerName) {
+  joinRoom(code, playerName, playerAvatar) {
     this.disconnect();
     this._ensurePeerJS();
 
@@ -199,7 +200,7 @@ class NeonNetwork {
         reliable: false,
         serialization: 'json',
       });
-      this._setupConnection(conn, playerName, null, timeout);
+      this._setupConnection(conn, playerName, playerAvatar, null, timeout);
     });
 
     this.peer.on('error', (err) => {
@@ -208,7 +209,7 @@ class NeonNetwork {
     });
   }
 
-  _setupConnection(conn, playerName, matchConfig, connectTimeout = null) {
+  _setupConnection(conn, playerName, playerAvatar, matchConfig, connectTimeout = null) {
     this.conn = conn;
 
     conn.on('open', () => {
@@ -222,7 +223,7 @@ class NeonNetwork {
         this._stopHeartbeat();
         this._updateRoomStatus(this.roomCode, 'playing');
       } else if (this.role === 'guest') {
-        this.send({ type: 'hello', name: playerName });
+        this.send({ type: 'hello', name: playerName, avatar: playerAvatar || 'volt' });
       }
       this._emitStatus('P2P Link Established!');
     });
@@ -243,16 +244,21 @@ class NeonNetwork {
         this.send({
           type: 'welcome',
           name: playerName,
+          avatar: playerAvatar || 'volt',
           theme: cfg.theme,
           targetScore: cfg.targetScore,
           ruleset: cfg.ruleset,
         });
-        this.callbacks.onPeerReady?.({ opponentName: msg.name || 'CHALLENGER' });
+        this.callbacks.onPeerReady?.({
+          opponentName: msg.name || 'CHALLENGER',
+          opponentAvatar: msg.avatar || 'volt',
+        });
         return;
       }
       if (msg.type === 'welcome' && this.role === 'guest') {
         this.callbacks.onPeerReady?.({
           opponentName: msg.name || 'HOST',
+          opponentAvatar: msg.avatar || 'volt',
           theme: msg.theme,
           targetScore: msg.targetScore,
           ruleset: msg.ruleset,

@@ -38,6 +38,7 @@
 
       <div class="scoreboard-pill" id="hudScoreboard">
         <div class="score-side p2-side">
+          <span class="hud-avatar" id="p2AvatarBadge">🤖</span>
           <span class="player-tag" id="p2NameTag">CPU</span>
           <span class="score-num" id="p2Score">0</span>
         </div>
@@ -47,6 +48,7 @@
         <div class="score-side p1-side">
           <span class="score-num" id="p1Score">0</span>
           <span class="player-tag" id="p1NameTag">YOU</span>
+          <span class="hud-avatar" id="p1AvatarBadge">⚡</span>
         </div>
       </div>
 
@@ -101,22 +103,43 @@
           </button>
         </div>
 
+        <!-- Pilot Identity Bar (Nickname + Saved Avatar + Record) -->
+        <div class="profile-card">
+          <div class="profile-main">
+            <button class="avatar-btn" id="btnToggleAvatars" title="Choose Avatar">
+              <span id="selectedAvatarIcon">⚡</span>
+              <span class="avatar-edit-dot">✎</span>
+            </button>
+            <div class="profile-fields">
+              <label for="playerNameInput">PILOT NICKNAME</label>
+              <input type="text" id="playerNameInput" maxlength="12" value="STRIKER" placeholder="NICKNAME" />
+            </div>
+            <div class="career-pill" id="careerPill" title="Saved Fight Record">0W - 0L</div>
+          </div>
+          <div class="avatar-picker hidden" id="avatarPicker"></div>
+        </div>
+
         <!-- Mode Selector Cards -->
         <div class="mode-tabs" role="tablist">
           <button class="mode-tab active" data-mode="online">
             <span class="tab-ico">🌐</span>
-            <span class="tab-name">ONLINE PVP</span>
-            <span class="tab-sub">P2P Room Code</span>
+            <span class="tab-name">ONLINE</span>
+            <span class="tab-sub">Room & List</span>
           </button>
           <button class="mode-tab" data-mode="ai">
             <span class="tab-ico">🤖</span>
             <span class="tab-name">VS AI</span>
-            <span class="tab-sub">Solo Challenge</span>
+            <span class="tab-sub">Solo Duel</span>
           </button>
           <button class="mode-tab" data-mode="local">
             <span class="tab-ico">👥</span>
             <span class="tab-name">LOCAL 2P</span>
-            <span class="tab-sub">Same Device</span>
+            <span class="tab-sub">Same Screen</span>
+          </button>
+          <button class="mode-tab" data-mode="history">
+            <span class="tab-ico">📜</span>
+            <span class="tab-name">HISTORY</span>
+            <span class="tab-sub">Fight Log</span>
           </button>
         </div>
 
@@ -124,10 +147,6 @@
         <div class="tab-content">
           <!-- ONLINE PVP PANEL -->
           <section class="tab-pane active" id="pane-online">
-            <div class="player-name-row">
-              <label for="playerNameInput">YOUR CALLSIGN</label>
-              <input type="text" id="playerNameInput" maxlength="12" value="STRIKER" />
-            </div>
 
             <div class="online-grid">
               <div class="online-card host-card">
@@ -229,6 +248,15 @@
               </div>
             </div>
             <button class="neon-btn primary full big" id="btnStartLocal">⚡ START LOCAL DUEL</button>
+          </section>
+
+          <!-- FIGHT HISTORY PANEL -->
+          <section class="tab-pane" id="pane-history">
+            <div class="history-summary" id="historySummary"></div>
+            <div class="history-list" id="historyList">
+              <div class="room-empty">No fights recorded yet. Play a match!</div>
+            </div>
+            <button class="neon-btn small ghost full" id="btnClearHistory">CLEAR FIGHT HISTORY</button>
           </section>
         </div>
 

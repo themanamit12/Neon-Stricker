@@ -1,5 +1,5 @@
 // Neon Striker PWA Service Worker (Network-first for HTML/JS/CSS, Offline Fallback)
-const CACHE_NAME = 'neon-striker-v2';
+const CACHE_NAME = 'neon-striker-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
