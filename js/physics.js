@@ -90,6 +90,7 @@ class HockeySimulation {
     };
 
     this.aiTarget = { x: ARENA.W / 2, y: 150 };
+    this.stuckTimer = 0;
     this.aiDirector = {
       roll: Math.random(),
       shotTracking: false,
@@ -134,6 +135,7 @@ class HockeySimulation {
     this.puck.vy = 0;
     this.puck.isHyper = false;
     this.puck.lastHitter = 0;
+    this.stuckTimer = 0;
   }
 
   setTarget(playerNum, x, y) {
@@ -318,7 +320,36 @@ class HockeySimulation {
       }
     }
 
-    const spd = Math.hypot(this.puck.vx, this.puck.vy);
+    let spd = Math.hypot(this.puck.vx, this.puck.vy);
+
+    // Anti-stuck watchdog: never allow the ball to stall or wedge against walls/paddles
+    const nearBoundary =
+      this.puck.x < ARENA.WALL + this.puck.r + 10 ||
+      this.puck.x > ARENA.W - ARENA.WALL - this.puck.r - 10 ||
+      this.puck.y < ARENA.WALL + this.puck.r + 10 ||
+      this.puck.y > ARENA.H - ARENA.WALL - this.puck.r - 10;
+
+    if (spd < (nearBoundary ? 75 : 28)) {
+      this.stuckTimer += dt;
+      if (this.stuckTimer >= 0.45) {
+        const dx = ARENA.W / 2 - this.puck.x;
+        const dy = ARENA.H / 2 - this.puck.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ex = dx / len;
+        const ey = dy / len;
+        this.puck.x += ex * 8;
+        this.puck.y += ey * 8;
+        this.puck.vx = ex * 380;
+        this.puck.vy = ey * 380;
+        this.p1.hitCooldown = 0.08;
+        this.p2.hitCooldown = 0.08;
+        this.stuckTimer = 0;
+        spd = 380;
+      }
+    } else {
+      this.stuckTimer = 0;
+    }
+
     this.puck.isHyper = spd >= ARENA.HYPER_SPEED || this.effects.turboPuck > 0;
     if (spd > this.stats.topSpeed) this.stats.topSpeed = Math.round(spd);
 
@@ -381,6 +412,19 @@ class HockeySimulation {
       if (velAlongNormal < 0) {
         this.puck.vx -= velAlongNormal * nx;
         this.puck.vy -= velAlongNormal * ny;
+      }
+      // If pinched against a wall/corner during cooldown, slide the puck cleanly toward open arena
+      const margin = this.puck.r + 5;
+      const pinLeft = this.puck.x <= ARENA.WALL + margin;
+      const pinRight = this.puck.x >= ARENA.W - ARENA.WALL - margin;
+      const pinTop = this.puck.y <= ARENA.WALL + margin;
+      const pinBot = this.puck.y >= ARENA.H - ARENA.WALL - margin;
+      if (pinLeft || pinRight || pinTop || pinBot) {
+        const toCx = ARENA.W / 2 - this.puck.x;
+        const toCy = ARENA.H / 2 - this.puck.y;
+        const len = Math.hypot(toCx, toCy) || 1;
+        this.puck.vx += (toCx / len) * 240;
+        this.puck.vy += (toCy / len) * 240;
       }
       return null;
     }
@@ -652,7 +696,12 @@ class HockeySimulation {
     const predX = Math.max(ARENA.WALL + 30, Math.min(ARENA.W - ARENA.WALL - 30, puckX + puckVx * leadTime));
     const predY = puckY + puckVy * leadTime;
 
-    if (!this.aiDirector.shotSlip && puckY < cfg.reactY && puckVy <= 260) {
+    if (puckY < aiY + 10 && puckY < 165) {
+      // Puck is trapped behind AI near top wall/corner: pull back into mid-half to free it
+      const clear = ai.r + this.puck.r + 36;
+      targetX = puckX < ARENA.W / 2 ? puckX + clear : puckX - clear;
+      targetY = Math.max(ai.r + 105, 170);
+    } else if (!this.aiDirector.shotSlip && puckY < cfg.reactY && puckVy <= 260) {
       // Attack mode: get behind puck and strike toward opponent goal
       const behindOffset = ai.r + this.puck.r + 12;
       if (puckY > aiY - 10) {

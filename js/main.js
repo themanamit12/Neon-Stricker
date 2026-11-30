@@ -26,6 +26,8 @@
   const quickChatWrap = document.getElementById('quickChatWrap');
   const btnToggleChat = document.getElementById('btnToggleChat');
   const emoteBar = document.getElementById('emoteBar');
+  const chatInput = document.getElementById('chatInput');
+  const btnSendChat = document.getElementById('btnSendChat');
   const emoteToast = document.getElementById('emoteToast');
 
   const btnSound = document.getElementById('btnSound');
@@ -729,7 +731,23 @@
     if (e.key === 'Enter') btnJoinRoom.click();
   });
 
-  // Right-Side Quick Chat Launcher & Emote buttons
+  // Right-Side Quick Chat Launcher, Emoji Picker & Custom Text Chat
+  quickChatWrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  function sendBattleChat(rawText) {
+    const clean = String(rawText || '').trim().slice(0, 40);
+    if (!clean) return;
+    audio.unlock();
+    audio.playClick();
+    if (gameMode.startsWith('online')) {
+      net.send({ type: 'emote', text: clean, from: localName, avatar: selectedAvatar });
+    }
+    showEmoteToast(clean, { sender: localName, avatar: selectedAvatar, isOpponent: false });
+    emoteBar.classList.add('hidden');
+    btnToggleChat.classList.remove('active');
+    chatInput.blur();
+  }
+
   btnToggleChat.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
@@ -739,16 +757,39 @@
 
   document.querySelectorAll('.emote-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      sendBattleChat(btn.dataset.emote);
+    });
+  });
+
+  document.querySelectorAll('.emoji-pick-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
       audio.unlock();
       audio.playClick();
-      const text = btn.dataset.emote;
-      if (gameMode.startsWith('online')) {
-        net.send({ type: 'emote', text, from: localName });
+      const emoji = btn.dataset.emoji || '';
+      if ((chatInput.value + emoji).length <= 40) {
+        chatInput.value += emoji;
       }
-      showEmoteToast(`${localName}: ${text}`);
+      chatInput.focus();
+    });
+  });
+
+  btnSendChat.addEventListener('click', () => {
+    const val = chatInput.value;
+    if (!val.trim()) return;
+    chatInput.value = '';
+    sendBattleChat(val);
+  });
+
+  chatInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      btnSendChat.click();
+    } else if (e.key === 'Escape') {
       emoteBar.classList.add('hidden');
       btnToggleChat.classList.remove('active');
-    });
+      chatInput.blur();
+    }
   });
 
   // Victory Rematch & Back to Menu
@@ -891,7 +932,11 @@
     }
 
     if (msg.type === 'emote') {
-      showEmoteToast(`${msg.from || 'OPPONENT'}: ${msg.text}`);
+      showEmoteToast(msg.text || '', {
+        sender: msg.from || opponentName || 'OPPONENT',
+        avatar: msg.avatar || opponentAvatar,
+        isOpponent: true,
+      });
       return;
     }
 
@@ -956,6 +1001,9 @@
   canvas.addEventListener('pointercancel', (e) => pointerOwners.delete(e.pointerId));
 
   window.addEventListener('keydown', (e) => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+      return;
+    }
     keys.add(e.code);
     if (e.code === 'Escape' && gameMode !== 'none') {
       btnMenu.click();
@@ -1050,10 +1098,24 @@
     return '';
   }
 
-  function showEmoteToast(text) {
-    emoteToast.textContent = text;
+  function showEmoteToast(text, opts = {}) {
+    const sender = opts.sender || 'SYSTEM';
+    const avIcon = opts.avatar ? getAvatarIcon(opts.avatar) : '💬';
+    const isOpp = Boolean(opts.isOpponent);
+
+    emoteToast.classList.toggle('from-opp', isOpp);
+    emoteToast.innerHTML = `
+      <span class="toast-av">${avIcon}</span>
+      <span class="toast-body">
+        <span class="toast-sender">${escapeHtml(sender)}</span>
+        <span class="toast-msg">${escapeHtml(text)}</span>
+      </span>
+    `;
     emoteToast.classList.remove('hidden');
-    emoteTimer = 2.4;
+    emoteToast.style.animation = 'none';
+    void emoteToast.offsetWidth;
+    emoteToast.style.animation = '';
+    emoteTimer = 3.0;
   }
 
   function processEvents(events) {

@@ -70,19 +70,41 @@
           <div class="banner-encourage hidden" id="bannerEncourage"></div>
         </div>
 
-        <!-- Right-Side Quick Chat Launcher + Drawer (Battle) -->
+        <!-- Right-Side Quick Chat Launcher + Custom Chat Drawer (Battle) -->
         <div class="quick-chat-wrap hidden" id="quickChatWrap">
           <div class="emote-bar hidden" id="emoteBar">
-            <button class="emote-btn" data-emote="NICE SHOT!">⚡ NICE SHOT!</button>
-            <button class="emote-btn" data-emote="CLOSE ONE!">🔥 CLOSE ONE!</button>
-            <button class="emote-btn" data-emote="TOO FAST!">🚀 TOO FAST!</button>
-            <button class="emote-btn" data-emote="MY BAD!">😅 MY BAD!</button>
-            <button class="emote-btn" data-emote="GG!">🏆 GG!</button>
+            <div class="preset-col">
+              <button class="emote-btn" data-emote="NICE SHOT! ⚡">⚡ NICE SHOT!</button>
+              <button class="emote-btn" data-emote="CLOSE ONE! 🔥">🔥 CLOSE ONE!</button>
+              <button class="emote-btn" data-emote="TOO FAST! 🚀">🚀 TOO FAST!</button>
+              <button class="emote-btn" data-emote="MY BAD! 😅">😅 MY BAD!</button>
+              <button class="emote-btn" data-emote="GG! 🏆">🏆 GG!</button>
+            </div>
+            <div class="emoji-strip" id="emojiStrip">
+              <button type="button" class="emoji-pick-btn" data-emoji="⚡">⚡</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="🔥">🔥</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="🚀">🚀</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="😂">😂</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="😎">😎</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="👏">👏</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="💪">💪</button>
+              <button type="button" class="emoji-pick-btn" data-emoji="🏆">🏆</button>
+            </div>
+            <div class="chat-input-row">
+              <input
+                type="text"
+                id="chatInput"
+                maxlength="40"
+                placeholder="Type message..."
+                autocomplete="off"
+              />
+              <button type="button" class="chat-send-btn" id="btnSendChat" title="Send Message">➤</button>
+            </div>
           </div>
-          <button class="chat-toggle-btn" id="btnToggleChat" title="Quick Chat">💬</button>
+          <button class="chat-toggle-btn" id="btnToggleChat" title="Quick & Custom Chat">💬</button>
         </div>
 
-        <!-- Incoming Emote Toast -->
+        <!-- Catchy Incoming Chat / Emote Message View -->
         <div class="emote-toast hidden" id="emoteToast"></div>
       </div>
     </main>
