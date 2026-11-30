@@ -14,12 +14,10 @@
   const bannerSub = document.getElementById('bannerSub');
   const bannerMain = document.getElementById('bannerMain');
 
-  const p1ScoreEl = document.getElementById('p1Score');
-  const p2ScoreEl = document.getElementById('p2Score');
-  const p1NameTag = document.getElementById('p1NameTag');
-  const p2NameTag = document.getElementById('p2NameTag');
-  const p1AvatarBadge = document.getElementById('p1AvatarBadge');
-  const p2AvatarBadge = document.getElementById('p2AvatarBadge');
+  const topNameTag = document.getElementById('topNameTag');
+  const botNameTag = document.getElementById('botNameTag');
+  const topAvatarBadge = document.getElementById('topAvatarBadge');
+  const botAvatarBadge = document.getElementById('botAvatarBadge');
   const targetScoreLabel = document.getElementById('targetScoreLabel');
 
   const netBadge = document.getElementById('netBadge');
@@ -93,6 +91,8 @@
   let selectedAvatar = 'volt';
   let opponentName = 'CPU';
   let opponentAvatar = 'mecha';
+  let p1GoalLabel = 'PLAYER 1';
+  let p2GoalLabel = 'PLAYER 2';
   let matchRecorded = false;
   let bannerTimer = 0;
   let emoteTimer = 0;
@@ -186,13 +186,13 @@
     sim.puck.vy = 360;
     renderer.clearEffects();
     centerBanner.classList.add('hidden');
-    p1NameTag.textContent = 'DEMO 1';
-    p2NameTag.textContent = 'DEMO 2';
-    p1AvatarBadge.textContent = '⚡';
-    p2AvatarBadge.textContent = '🤖';
+    botNameTag.textContent = 'DEMO 1';
+    topNameTag.textContent = 'DEMO 2';
+    botAvatarBadge.textContent = '⚡';
+    topAvatarBadge.textContent = '🤖';
+    p1GoalLabel = 'DEMO 1';
+    p2GoalLabel = 'DEMO 2';
     targetScoreLabel.textContent = 'ATTRACT';
-    p1ScoreEl.textContent = '0';
-    p2ScoreEl.textContent = '0';
   }
 
   // --- Player Identity & Fight History Persistence ---
@@ -776,7 +776,7 @@
     localRematchWanted = false;
     remoteRematchWanted = false;
     renderer.setFlipPerspective(false);
-    initMatchHUD(`${localName} (YOU)`, selectedAvatar, opponentName, opponentAvatar, true);
+    initMatchHUD(`${localName} (YOU)`, selectedAvatar, opponentName, opponentAvatar, true, localName, opponentName);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
@@ -793,7 +793,7 @@
     remoteRematchWanted = false;
     netTarget.valid = false;
     renderer.setFlipPerspective(true);
-    initMatchHUD(opponentName, opponentAvatar, `${localName} (YOU)`, selectedAvatar, true);
+    initMatchHUD(`${localName} (YOU)`, selectedAvatar, opponentName, opponentAvatar, true, opponentName, localName);
     sim.resetMatch(selectedScore, selectedRules);
     sim.phase = 'countdown';
     renderer.clearEffects();
@@ -802,14 +802,14 @@
     victoryModal.classList.add('hidden');
   }
 
-  function initMatchHUD(p1Label, p1Av, p2Label, p2Av, isOnline) {
-    p1NameTag.textContent = p1Label;
-    p2NameTag.textContent = p2Label;
-    p1AvatarBadge.textContent = getAvatarIcon(p1Av);
-    p2AvatarBadge.textContent = getAvatarIcon(p2Av);
+  function initMatchHUD(botLabel, botAv, topLabel, topAv, isOnline, goalP1 = botLabel, goalP2 = topLabel) {
+    botNameTag.textContent = botLabel;
+    topNameTag.textContent = topLabel;
+    botAvatarBadge.textContent = getAvatarIcon(botAv);
+    topAvatarBadge.textContent = getAvatarIcon(topAv);
+    p1GoalLabel = goalP1;
+    p2GoalLabel = goalP2;
     targetScoreLabel.textContent = `TO ${selectedScore}`;
-    p1ScoreEl.textContent = '0';
-    p2ScoreEl.textContent = '0';
     if (isOnline) {
       netBadge.classList.remove('hidden');
       emoteBar.classList.remove('hidden');
@@ -1011,7 +1011,7 @@
         audio.playPowerup();
       } else if (ev.type === 'goal') {
         audio.playGoal(ev.scorer === 1);
-        const scorerName = ev.scorer === 1 ? p1NameTag.textContent : p2NameTag.textContent;
+        const scorerName = ev.scorer === 1 ? p1GoalLabel : p2GoalLabel;
         showBanner(`${scorerName} SCORES!`, 'GOAL!', 1.5);
       } else if (ev.type === 'match_end') {
         openVictoryModal(ev.winner);
@@ -1109,8 +1109,6 @@
       // Live silent attract-mode rally behind the glass menu
       const events = sim.step(rawDt, { attractMode: true });
       if (events.length) renderer.handleEvents(events);
-      p1ScoreEl.textContent = String(sim.score1);
-      p2ScoreEl.textContent = String(sim.score2);
     } else if (!paused) {
       applyKeyboardInput(rawDt);
 
@@ -1149,8 +1147,6 @@
       }
 
       updateCountdownHUD();
-      p1ScoreEl.textContent = String(sim.score1);
-      p2ScoreEl.textContent = String(sim.score2);
     }
 
     renderer.updateVFX(rawDt, sim);

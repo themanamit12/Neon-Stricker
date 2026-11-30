@@ -36,23 +36,8 @@
         <span>NEON STRIKER</span>
       </div>
 
-      <div class="scoreboard-pill" id="hudScoreboard">
-        <div class="score-side p2-side">
-          <span class="hud-avatar" id="p2AvatarBadge">🤖</span>
-          <span class="player-tag" id="p2NameTag">CPU</span>
-          <span class="score-num" id="p2Score">0</span>
-        </div>
-        <div class="score-divider">
-          <span class="target-label" id="targetScoreLabel">TO 7</span>
-        </div>
-        <div class="score-side p1-side">
-          <span class="score-num" id="p1Score">0</span>
-          <span class="player-tag" id="p1NameTag">YOU</span>
-          <span class="hud-avatar" id="p1AvatarBadge">⚡</span>
-        </div>
-      </div>
-
       <div class="hud-controls">
+        <span class="target-pill" id="targetScoreLabel">TO 7</span>
         <div class="net-badge hidden" id="netBadge" title="Online Connection Telemetry">
           <span class="net-dot"></span>
           <span id="netPingText">-- ms</span>
@@ -67,6 +52,16 @@
     <main class="stage-wrap">
       <div class="canvas-frame" id="canvasFrame">
         <canvas id="gameCanvas"></canvas>
+
+        <!-- Up & Down Player Avatar Badges -->
+        <div class="arena-player top-player" id="topPlayerChip">
+          <span class="arena-avatar" id="topAvatarBadge">🤖</span>
+          <span class="arena-name" id="topNameTag">DEMO 2</span>
+        </div>
+        <div class="arena-player bot-player" id="botPlayerChip">
+          <span class="arena-avatar" id="botAvatarBadge">⚡</span>
+          <span class="arena-name" id="botNameTag">DEMO 1</span>
+        </div>
 
         <!-- Center Countdown / Event Banner Overlay -->
         <div class="center-banner hidden" id="centerBanner">
@@ -312,6 +307,24 @@
           <button class="neon-btn primary" id="btnResumeGame">RESUME MATCH</button>
           <button class="neon-btn ghost" id="btnQuitMatch">END MATCH</button>
         </div>
+
+        <!-- Creator Credit & Instagram Footer -->
+        <footer class="creator-footer">
+          <span class="made-by">Made with <span class="heart">❤️</span> by <strong>Amit Kumar Podar</strong></span>
+          <a
+            class="insta-link"
+            href="https://www.instagram.com/amit.kumar.podar"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+            </svg>
+            <span>@amit.kumar.podar</span>
+          </a>
+        </footer>
       </div>
     </div>
 
