@@ -182,10 +182,6 @@ class HockeySimulation {
       }
       if (this.phaseTimer <= 0) {
         this.phase = 'playing';
-        // Gentle initial drop nudge if centered so AI/players can engage immediately
-        if (this.puck.vx === 0 && this.puck.vy === 0) {
-          this.puck.vx = (Math.random() - 0.5) * 90;
-        }
         events.push({ type: 'countdown', value: 0 });
       }
       return events;
@@ -322,14 +318,17 @@ class HockeySimulation {
 
     let spd = Math.hypot(this.puck.vx, this.puck.vy);
 
-    // Anti-stuck watchdog: never allow the ball to stall or wedge against walls/paddles
+    // Anti-stuck watchdog: free the ball if wedged near walls/corners or pinned by a paddle (not on serve)
     const nearBoundary =
       this.puck.x < ARENA.WALL + this.puck.r + 10 ||
       this.puck.x > ARENA.W - ARENA.WALL - this.puck.r - 10 ||
       this.puck.y < ARENA.WALL + this.puck.r + 10 ||
       this.puck.y > ARENA.H - ARENA.WALL - this.puck.r - 10;
 
-    if (spd < (nearBoundary ? 75 : 28)) {
+    const nearP1 = Math.hypot(this.puck.x - this.p1.x, this.puck.y - this.p1.y) <= this.puck.r + this.p1.r + 6;
+    const nearP2 = Math.hypot(this.puck.x - this.p2.x, this.puck.y - this.p2.y) <= this.puck.r + this.p2.r + 6;
+
+    if ((nearBoundary && spd < 75) || ((nearP1 || nearP2) && spd < 45)) {
       this.stuckTimer += dt;
       if (this.stuckTimer >= 0.45) {
         const dx = ARENA.W / 2 - this.puck.x;
