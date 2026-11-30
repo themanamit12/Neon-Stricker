@@ -87,7 +87,7 @@
 
   // App State
   let gameMode = 'none'; // 'none' | 'ai' | 'local' | 'online_host' | 'online_guest'
-  let aiDifficulty = 'pro';
+  let aiDifficulty = 'easy';
   let selectedTheme = 'cyber';
   let selectedScore = 7;
   let selectedRules = 'classic';
