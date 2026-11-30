@@ -13,6 +13,7 @@
   const centerBanner = document.getElementById('centerBanner');
   const bannerSub = document.getElementById('bannerSub');
   const bannerMain = document.getElementById('bannerMain');
+  const bannerEncourage = document.getElementById('bannerEncourage');
 
   const topNameTag = document.getElementById('topNameTag');
   const botNameTag = document.getElementById('botNameTag');
@@ -22,6 +23,8 @@
 
   const netBadge = document.getElementById('netBadge');
   const netPingText = document.getElementById('netPingText');
+  const quickChatWrap = document.getElementById('quickChatWrap');
+  const btnToggleChat = document.getElementById('btnToggleChat');
   const emoteBar = document.getElementById('emoteBar');
   const emoteToast = document.getElementById('emoteToast');
 
@@ -186,6 +189,9 @@
     sim.puck.vy = 360;
     renderer.clearEffects();
     centerBanner.classList.add('hidden');
+    quickChatWrap.classList.add('hidden');
+    emoteBar.classList.add('hidden');
+    btnToggleChat.classList.remove('active');
     botNameTag.textContent = 'DEMO 1';
     topNameTag.textContent = 'DEMO 2';
     botAvatarBadge.textContent = '⚡';
@@ -609,7 +615,9 @@
     audio.playClick();
     net.disconnect();
     netBadge.classList.add('hidden');
+    quickChatWrap.classList.add('hidden');
     emoteBar.classList.add('hidden');
+    btnToggleChat.classList.remove('active');
     resumeRow.classList.add('hidden');
     startAttractDemo();
   });
@@ -721,14 +729,25 @@
     if (e.key === 'Enter') btnJoinRoom.click();
   });
 
-  // Emote buttons
+  // Right-Side Quick Chat Launcher & Emote buttons
+  btnToggleChat.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    const isHidden = emoteBar.classList.toggle('hidden');
+    btnToggleChat.classList.toggle('active', !isHidden);
+  });
+
   document.querySelectorAll('.emote-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       audio.unlock();
       audio.playClick();
       const text = btn.dataset.emote;
-      net.send({ type: 'emote', text, from: localName });
+      if (gameMode.startsWith('online')) {
+        net.send({ type: 'emote', text, from: localName });
+      }
       showEmoteToast(`${localName}: ${text}`);
+      emoteBar.classList.add('hidden');
+      btnToggleChat.classList.remove('active');
     });
   });
 
@@ -810,12 +829,13 @@
     p1GoalLabel = goalP1;
     p2GoalLabel = goalP2;
     targetScoreLabel.textContent = `TO ${selectedScore}`;
+    quickChatWrap.classList.remove('hidden');
+    emoteBar.classList.add('hidden');
+    btnToggleChat.classList.remove('active');
     if (isOnline) {
       netBadge.classList.remove('hidden');
-      emoteBar.classList.remove('hidden');
     } else {
       netBadge.classList.add('hidden');
-      emoteBar.classList.add('hidden');
     }
   }
 
@@ -983,14 +1003,51 @@
 
   // --- Banners, Audio & Events ---
 
-  function showBanner(sub, main, duration = 0.85) {
+  function showBanner(sub, main, duration = 0.85, encourageText = '', isScoreFlash = false) {
     bannerSub.textContent = sub;
     bannerMain.textContent = main;
+    bannerMain.classList.toggle('score-flash', isScoreFlash);
+    if (encourageText) {
+      bannerEncourage.textContent = encourageText;
+      bannerEncourage.classList.remove('hidden');
+    } else {
+      bannerEncourage.classList.add('hidden');
+    }
     centerBanner.classList.remove('hidden');
     bannerMain.style.animation = 'none';
     void bannerMain.offsetWidth;
     bannerMain.style.animation = '';
     bannerTimer = duration;
+  }
+
+  function getMatchPointEncouragement() {
+    const last = sim.targetScore - 1;
+    if (last <= 0) return '';
+    const isGuest = gameMode === 'online_guest';
+    const myScore = isGuest ? sim.score2 : sim.score1;
+    const oppScore = isGuest ? sim.score1 : sim.score2;
+
+    if (gameMode === 'local') {
+      if (sim.score1 === last && sim.score2 === last) {
+        return '⚡ FINAL POINT! NEXT GOAL WINS!';
+      }
+      if (sim.score1 === last || sim.score2 === last) {
+        const leader = sim.score1 === last ? localName : opponentName;
+        return `🔥 MATCH POINT! ${leader} NEEDS ONE MORE!`;
+      }
+      return '';
+    }
+
+    if (myScore === last && oppScore === last) {
+      return '⚡ SUDDEN DEATH! NEXT GOAL WINS IT ALL!';
+    }
+    if (myScore === last) {
+      return '🔥 MATCH POINT! ONE MORE TO VICTORY!';
+    }
+    if (oppScore === last) {
+      return '💪 MATCH POINT! HOLD STRONG & COME BACK!';
+    }
+    return '';
   }
 
   function showEmoteToast(text) {
@@ -1012,7 +1069,11 @@
       } else if (ev.type === 'goal') {
         audio.playGoal(ev.scorer === 1);
         const scorerName = ev.scorer === 1 ? p1GoalLabel : p2GoalLabel;
-        showBanner(`${scorerName} SCORES!`, 'GOAL!', 1.5);
+        const isGuest = gameMode === 'online_guest';
+        const botScore = isGuest ? sim.score2 : sim.score1;
+        const topScore = isGuest ? sim.score1 : sim.score2;
+        const encourage = getMatchPointEncouragement();
+        showBanner(`GOAL! ${scorerName} SCORES!`, `${botScore} - ${topScore}`, 1.65, encourage, true);
       } else if (ev.type === 'match_end') {
         openVictoryModal(ev.winner);
       }
@@ -1069,12 +1130,14 @@
       if (val !== lastCountdownShown) {
         lastCountdownShown = val;
         audio.playCountdown(false);
-        showBanner('FACEOFF IN', String(val), 0.72);
+        const encourage = getMatchPointEncouragement();
+        showBanner('FACEOFF IN', String(val), 0.72, encourage, false);
       }
     } else if (sim.phase === 'playing' && lastCountdownShown !== 0) {
       lastCountdownShown = 0;
       audio.playCountdown(true);
-      showBanner('HIGH VOLTAGE', 'STRIKE!', 0.65);
+      const encourage = getMatchPointEncouragement();
+      showBanner('HIGH VOLTAGE', 'STRIKE!', 0.65, encourage, false);
     }
 
     if (sim.phase === 'finished' && victoryModal.classList.contains('hidden') && gameMode !== 'none') {

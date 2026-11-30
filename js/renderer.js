@@ -77,6 +77,7 @@ class NeonRenderer {
     this.shakeMag = 0;
     this.flashAlpha = 0;
     this.flashColor = '#ffffff';
+    this.scoreFlash = { player: 0, timer: 0 };
   }
 
   setTheme(key) {
@@ -392,6 +393,7 @@ class NeonRenderer {
     this.shockwaves = [];
     this.wallFlashes = [];
     this.floaters = [];
+    this.scoreFlash = { player: 0, timer: 0 };
   }
 
   handleEvents(events) {
@@ -452,6 +454,7 @@ class NeonRenderer {
         this.triggerShake(0.45, 16);
         this.flashAlpha = 0.38;
         this.flashColor = col;
+        this.scoreFlash = { player: ev.scorer, timer: 1.65 };
         this.puckTrail = [];
       } else if (ev.type === 'powerup') {
         this.spawnSparks(ev.x, ev.y, 0, 0, 32, ev.color, 440, 1.0, true);
@@ -536,6 +539,10 @@ class NeonRenderer {
 
     if (this.flashAlpha > 0) {
       this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.4);
+    }
+
+    if (this.scoreFlash.timer > 0) {
+      this.scoreFlash.timer = Math.max(0, this.scoreFlash.timer - dt);
     }
   }
 
@@ -701,33 +708,47 @@ class NeonRenderer {
     const wallX = ARENA.W - ARENA.WALL;
     const boxW = 46;
     const boxH = 54;
+    const topPlayerNum = this.flipPerspective ? 1 : 2;
+    const botPlayerNum = this.flipPerspective ? 2 : 1;
     const boxes = [
-      { y: ARENA.H / 2 - 54, score: topScore, color: topColor },
-      { y: ARENA.H / 2 + 54, score: botScore, color: botColor },
+      { y: ARENA.H / 2 - 54, score: topScore, color: topColor, playerNum: topPlayerNum },
+      { y: ARENA.H / 2 + 54, score: botScore, color: botColor, playerNum: botPlayerNum },
     ];
 
     for (const b of boxes) {
+      const isFlashing = this.scoreFlash.timer > 0 && this.scoreFlash.player === b.playerNum;
+      const flashPulse = isFlashing ? 0.5 + 0.5 * Math.sin(this.scoreFlash.timer * 22) : 0;
+
       ctx.save();
-      ctx.fillStyle = 'rgba(5, 10, 22, 0.72)';
-      ctx.strokeStyle = this._withAlpha(b.color, 0.45);
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = isFlashing
+        ? this._withAlpha(b.color, 0.2 + flashPulse * 0.28)
+        : 'rgba(5, 10, 22, 0.72)';
+      ctx.strokeStyle = isFlashing ? '#ffffff' : this._withAlpha(b.color, 0.45);
+      ctx.lineWidth = isFlashing ? 2.8 : 1.6;
       ctx.beginPath();
       ctx.roundRect(wallX - boxW - 2, b.y - boxH / 2, boxW, boxH, [10, 0, 0, 10]);
       ctx.fill();
       ctx.stroke();
 
       // Right wall glowing accent bar
-      ctx.fillStyle = b.color;
+      ctx.fillStyle = isFlashing ? '#ffffff' : b.color;
       ctx.fillRect(wallX - 5, b.y - boxH / 2 + 7, 3.5, boxH - 14);
 
       // Score numeral
+      ctx.save();
+      ctx.translate(wallX - boxW / 2 - 3, b.y + 1);
+      if (isFlashing) {
+        const s = 1 + 0.16 * flashPulse;
+        ctx.scale(s, s);
+      }
       ctx.font = '900 28px Orbitron, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = b.color;
+      ctx.fillStyle = isFlashing ? '#ffffff' : b.color;
       ctx.shadowColor = b.color;
-      ctx.shadowBlur = 12;
-      ctx.fillText(String(b.score), wallX - boxW / 2 - 3, b.y + 1);
+      ctx.shadowBlur = isFlashing ? 20 : 12;
+      ctx.fillText(String(b.score), 0, 0);
+      ctx.restore();
       ctx.restore();
     }
   }

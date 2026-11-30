@@ -377,33 +377,126 @@ html, body {
   to { transform: scale(1); opacity: 1; }
 }
 
-/* Online Emotes */
-.emote-bar {
+@keyframes scoreFlashPulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.1); filter: brightness(1.35); }
+}
+
+.banner-main.score-flash {
+  animation: popScale 0.28s cubic-bezier(0.2, 1.3, 0.4, 1), scoreFlashPulse 0.48s ease-in-out 3;
+}
+
+.banner-encourage {
+  margin-top: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #fff6c2;
+  background: rgba(255, 180, 30, 0.18);
+  border: 1px solid rgba(255, 212, 71, 0.65);
+  box-shadow: 0 0 18px rgba(255, 212, 71, 0.35);
+  text-align: center;
+}
+
+/* Right-Side Quick Chat Launcher & Drawer */
+.quick-chat-wrap {
   position: absolute;
-  bottom: 10px;
   right: 10px;
-  display: flex;
-  gap: 6px;
+  bottom: 12px;
   z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat-toggle-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 243, 255, 0.48);
+  background: rgba(8, 14, 28, 0.85);
+  color: #fff;
+  font-size: 1.05rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 14px rgba(0, 243, 255, 0.25);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.chat-toggle-btn:hover,
+.chat-toggle-btn.active {
+  transform: scale(1.06);
+  box-shadow: 0 0 20px rgba(0, 243, 255, 0.48);
+}
+
+.emote-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
 }
 
 .emote-btn {
-  padding: 5px 9px;
-  font-family: var(--font-ui);
+  padding: 6px 10px;
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
   color: var(--text-main);
-  background: rgba(8, 13, 26, 0.78);
-  border: 1px solid rgba(0, 243, 255, 0.35);
-  border-radius: 8px;
+  background: rgba(8, 14, 28, 0.9);
+  border: 1px solid rgba(0, 243, 255, 0.38);
+  border-radius: 999px;
   cursor: pointer;
   backdrop-filter: blur(8px);
+  white-space: nowrap;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 .emote-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 12px rgba(0, 243, 255, 0.4);
+  transform: translateX(-2px);
+  box-shadow: 0 0 12px rgba(0, 243, 255, 0.42);
+}
+
+/* Compact Battle Footer Credit */
+.battle-credit {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 4px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.battle-credit strong {
+  color: #dfeaff;
+}
+
+.battle-credit .heart {
+  color: var(--magenta);
+}
+
+.battle-credit a {
+  color: #ff8dc4;
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+}
+
+.battle-credit a:hover {
+  text-decoration: underline;
+}
+
+.join-below {
+  margin-top: 12px;
 }
 
 .emote-toast {

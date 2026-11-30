@@ -63,23 +63,39 @@
           <span class="arena-name" id="botNameTag">DEMO 1</span>
         </div>
 
-        <!-- Center Countdown / Event Banner Overlay -->
+        <!-- Center Countdown / Goal / Encouragement Banner Overlay -->
         <div class="center-banner hidden" id="centerBanner">
           <div class="banner-sub" id="bannerSub">GET READY</div>
           <div class="banner-main" id="bannerMain">3</div>
+          <div class="banner-encourage hidden" id="bannerEncourage"></div>
         </div>
 
-        <!-- Online Emote Quick Bar (visible during online matches) -->
-        <div class="emote-bar hidden" id="emoteBar">
-          <button class="emote-btn" data-emote="NICE SHOT!">⚡ NICE SHOT</button>
-          <button class="emote-btn" data-emote="CLOSE ONE!">🔥 CLOSE!</button>
-          <button class="emote-btn" data-emote="GG!">🏆 GG</button>
+        <!-- Right-Side Quick Chat Launcher + Drawer (Battle) -->
+        <div class="quick-chat-wrap hidden" id="quickChatWrap">
+          <div class="emote-bar hidden" id="emoteBar">
+            <button class="emote-btn" data-emote="NICE SHOT!">⚡ NICE SHOT!</button>
+            <button class="emote-btn" data-emote="CLOSE ONE!">🔥 CLOSE ONE!</button>
+            <button class="emote-btn" data-emote="TOO FAST!">🚀 TOO FAST!</button>
+            <button class="emote-btn" data-emote="MY BAD!">😅 MY BAD!</button>
+            <button class="emote-btn" data-emote="GG!">🏆 GG!</button>
+          </div>
+          <button class="chat-toggle-btn" id="btnToggleChat" title="Quick Chat">💬</button>
         </div>
 
         <!-- Incoming Emote Toast -->
         <div class="emote-toast hidden" id="emoteToast"></div>
       </div>
     </main>
+
+    <!-- Compact Battle Footer Credit -->
+    <div class="battle-credit">
+      <span>Made with <span class="heart">❤️</span> by <strong>Amit Poddar</strong></span>
+      <a
+        href="https://www.instagram.com/amit.kumar.podar"
+        target="_blank"
+        rel="noopener noreferrer"
+      >@amit.kumar.podar</a>
+    </div>
 
     <!-- Main Menu / Lobby Overlay -->
     <div class="modal-backdrop" id="menuModal">
@@ -142,53 +158,27 @@
         <div class="tab-content">
           <!-- ONLINE PVP PANEL -->
           <section class="tab-pane active" id="pane-online">
-
-            <div class="online-grid">
-              <div class="online-card host-card">
-                <div class="card-head">
-                  <h3>HOST ARENA</h3>
-                  <span class="card-tag cyan">P1</span>
-                </div>
-                <p>Create a private room & share the code or invite link.</p>
-                <button class="neon-btn primary full" id="btnCreateRoom">CREATE ROOM</button>
-                <div class="room-box hidden" id="hostRoomBox">
-                  <div class="room-code-row">
-                    <span class="room-code-label">CODE</span>
-                    <span class="room-code-val" id="hostRoomCode">------</span>
-                  </div>
-                  <div class="room-actions">
-                    <button class="neon-btn small" id="btnCopyCode">COPY CODE</button>
-                    <button class="neon-btn small" id="btnCopyLink">COPY LINK</button>
-                  </div>
-                  <div class="status-line" id="hostStatus">
-                    <span class="pulse-ring"></span>
-                    <span>Initializing signaling...</span>
-                  </div>
-                  <button class="neon-btn small ghost full" id="btnCancelRoom">CANCEL ROOM</button>
-                </div>
+            <div class="online-card host-card">
+              <div class="card-head">
+                <h3>HOST ARENA</h3>
+                <span class="card-tag cyan">P1</span>
               </div>
-
-              <div class="online-card join-card">
-                <div class="card-head">
-                  <h3>JOIN ARENA</h3>
-                  <span class="card-tag magenta">P2</span>
+              <p>Create a room & share the code, link, or appear in the open list below.</p>
+              <button class="neon-btn primary full" id="btnCreateRoom">CREATE ROOM</button>
+              <div class="room-box hidden" id="hostRoomBox">
+                <div class="room-code-row">
+                  <span class="room-code-label">CODE</span>
+                  <span class="room-code-val" id="hostRoomCode">------</span>
                 </div>
-                <p>Enter a friend's 6-character code or tap a live room below.</p>
-                <div class="join-input-row">
-                  <input
-                    type="text"
-                    id="joinRoomInput"
-                    maxlength="8"
-                    placeholder="CODE"
-                    autocomplete="off"
-                    spellcheck="false"
-                  />
-                  <button class="neon-btn magenta" id="btnJoinRoom">JOIN</button>
+                <div class="room-actions">
+                  <button class="neon-btn small" id="btnCopyCode">COPY CODE</button>
+                  <button class="neon-btn small" id="btnCopyLink">COPY LINK</button>
                 </div>
-                <div class="status-line hidden" id="joinStatus">
-                  <span class="pulse-ring magenta"></span>
-                  <span id="joinStatusText">Connecting...</span>
+                <div class="status-line" id="hostStatus">
+                  <span class="pulse-ring"></span>
+                  <span>Initializing signaling...</span>
                 </div>
+                <button class="neon-btn small ghost full" id="btnCancelRoom">CANCEL ROOM</button>
               </div>
             </div>
 
@@ -203,6 +193,29 @@
               </div>
               <div class="room-list" id="roomList">
                 <div class="room-empty">Scanning for live arenas...</div>
+              </div>
+            </div>
+
+            <!-- Join Arena By Code (placed below) -->
+            <div class="online-card join-card join-below">
+              <div class="card-head">
+                <h3>JOIN ARENA BY CODE</h3>
+                <span class="card-tag magenta">P2</span>
+              </div>
+              <div class="join-input-row">
+                <input
+                  type="text"
+                  id="joinRoomInput"
+                  maxlength="8"
+                  placeholder="ENTER CODE"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button class="neon-btn magenta" id="btnJoinRoom">JOIN</button>
+              </div>
+              <div class="status-line hidden" id="joinStatus">
+                <span class="pulse-ring magenta"></span>
+                <span id="joinStatusText">Connecting...</span>
               </div>
             </div>
           </section>
@@ -310,7 +323,7 @@
 
         <!-- Creator Credit & Instagram Footer -->
         <footer class="creator-footer">
-          <span class="made-by">Made with <span class="heart">❤️</span> by <strong>Amit Kumar Podar</strong></span>
+          <span class="made-by">Made with <span class="heart">❤️</span> by <strong>Amit Poddar</strong></span>
           <a
             class="insta-link"
             href="https://www.instagram.com/amit.kumar.podar"
