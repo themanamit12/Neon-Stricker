@@ -90,6 +90,12 @@ class HockeySimulation {
     };
 
     this.aiTarget = { x: ARENA.W / 2, y: 150 };
+    this.aiDirector = {
+      roll: Math.random(),
+      shotTracking: false,
+      shotSlip: false,
+      slipSide: 1,
+    };
   }
 
   startCountdown(serveTo = 0) {
@@ -215,10 +221,10 @@ class HockeySimulation {
 
     // AI Decision
     if (attractMode) {
-      this._updateAI(dt, 'pro', 1);
-      this._updateAI(dt, 'pro', 2);
+      this._updateAI(dt, 'pro', 1, true);
+      this._updateAI(dt, 'pro', 2, true);
     } else if (aiDifficulty) {
-      this._updateAI(dt, aiDifficulty, 2);
+      this._updateAI(dt, aiDifficulty, 2, false);
     }
 
     // Arcade Power-Up Orb Spawning
@@ -592,12 +598,12 @@ class HockeySimulation {
     return null;
   }
 
-  _updateAI(dt, difficulty, playerNum = 2) {
+  _updateAI(dt, difficulty, playerNum = 2, isAttract = false) {
     const cfg = {
-      easy: { speed: 310, reactY: ARENA.H * 0.44, aggression: 0.35, jitter: 28 },
-      pro: { speed: 540, reactY: ARENA.H * 0.52, aggression: 0.72, jitter: 10 },
-      nightmare: { speed: 820, reactY: ARENA.H * 0.56, aggression: 0.96, jitter: 2 },
-    }[difficulty] || { speed: 540, reactY: ARENA.H * 0.5, aggression: 0.7, jitter: 10 };
+      easy: { speed: 310, reactY: ARENA.H * 0.44, aggression: 0.35, loseRate: 0.8 },
+      pro: { speed: 540, reactY: ARENA.H * 0.52, aggression: 0.72, loseRate: 0.5 },
+      nightmare: { speed: 820, reactY: ARENA.H * 0.56, aggression: 0.96, loseRate: 0.3 },
+    }[difficulty] || { speed: 540, reactY: ARENA.H * 0.5, aggression: 0.7, loseRate: 0.5 };
 
     // Work in top-half coordinates by mirroring P1 vertically
     const isBottom = playerNum === 1;
@@ -611,12 +617,42 @@ class HockeySimulation {
     let targetX = ARENA.W / 2;
     let targetY = 120;
 
+    // Match win/loss director (80% lose on easy, 50% on medium/pro, 30% on hard/nightmare)
+    const cpuShouldLose = !isAttract && this.aiDirector.roll < cfg.loseRate;
+    let moveSpeed = cfg.speed;
+    let defenseOffset = 0;
+
+    if (!isAttract) {
+      if (puckVy < -90 && puckY < ARENA.H * 0.68) {
+        if (!this.aiDirector.shotTracking) {
+          this.aiDirector.shotTracking = true;
+          let slipProb = difficulty === 'easy' ? 0.22 : difficulty === 'pro' ? 0.12 : 0.05;
+          if (cpuShouldLose) {
+            slipProb = difficulty === 'easy' ? 0.62 : difficulty === 'pro' ? 0.52 : 0.45;
+            if (this.score2 >= this.score1) slipProb = Math.max(slipProb, 0.78);
+            if (this.score2 >= this.targetScore - 1) slipProb = 0.94;
+          }
+          this.aiDirector.shotSlip = Math.random() < slipProb;
+          this.aiDirector.slipSide = puckX < ARENA.W / 2 ? 1 : -1;
+        }
+      } else if (puckVy >= -30 || puckY > ARENA.H * 0.72) {
+        this.aiDirector.shotTracking = false;
+        this.aiDirector.shotSlip = false;
+      }
+
+      if (this.aiDirector.shotSlip) {
+        const atMatchPoint = cpuShouldLose && this.score2 >= this.targetScore - 1;
+        moveSpeed *= atMatchPoint ? 0.44 : 0.6;
+        defenseOffset = this.aiDirector.slipSide * (atMatchPoint ? 92 : 70);
+      }
+    }
+
     // Predict where the puck will be shortly
     const leadTime = difficulty === 'nightmare' ? 0.18 : difficulty === 'pro' ? 0.12 : 0.05;
     const predX = Math.max(ARENA.WALL + 30, Math.min(ARENA.W - ARENA.WALL - 30, puckX + puckVx * leadTime));
     const predY = puckY + puckVy * leadTime;
 
-    if (puckY < cfg.reactY && puckVy <= 260) {
+    if (!this.aiDirector.shotSlip && puckY < cfg.reactY && puckVy <= 260) {
       // Attack mode: get behind puck and strike toward opponent goal
       const behindOffset = ai.r + this.puck.r + 12;
       if (puckY > aiY - 10) {
@@ -639,7 +675,7 @@ class HockeySimulation {
       if (interceptX < ARENA.WALL) interceptX = ARENA.WALL + (ARENA.WALL - interceptX);
       if (interceptX > ARENA.W - ARENA.WALL) interceptX = 2 * (ARENA.W - ARENA.WALL) - interceptX;
 
-      targetX = Math.max(ARENA.W / 2 - 125, Math.min(ARENA.W / 2 + 125, interceptX));
+      targetX = Math.max(ARENA.W / 2 - 125, Math.min(ARENA.W / 2 + 125, interceptX + defenseOffset));
       targetY = 105 + Math.sin(performance.now() * 0.003 + playerNum) * 14;
     }
 
@@ -653,7 +689,7 @@ class HockeySimulation {
     const dy = finalY - ai.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 1) {
-      const step = Math.min(dist, cfg.speed * dt);
+      const step = Math.min(dist, moveSpeed * dt);
       ai.tx = ai.x + (dx / dist) * step;
       ai.ty = ai.y + (dy / dist) * step;
     } else {
