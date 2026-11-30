@@ -587,7 +587,7 @@ class NeonRenderer {
     // Dynamic glow pools under paddles & puck
     this._drawLightPool(ctx, this._vx(sim.p1.x), this._vy(sim.p1.y), th.p1, sim.p1.r * 2.1);
     this._drawLightPool(ctx, this._vx(sim.p2.x), this._vy(sim.p2.y), th.p2, sim.p2.r * 2.1);
-    if (sim.phase !== 'goal') {
+    if (sim.phase !== 'goal' && sim.phase !== 'countdown') {
       const puckCol = sim.puck.isHyper ? th.hyper : th.puckGlow;
       this._drawLightPool(ctx, this._vx(sim.puck.x), this._vy(sim.puck.y), puckCol, sim.puck.isHyper ? 115 : 80);
     }
@@ -672,7 +672,7 @@ class NeonRenderer {
     this._drawPaddle(ctx, sim.p2, th.p2, sim.effects[2].giant > 0, nowSec);
     this._drawPaddle(ctx, sim.p1, th.p1, sim.effects[1].giant > 0, nowSec);
 
-    if (sim.phase !== 'goal') {
+    if (sim.phase !== 'goal' && sim.phase !== 'countdown') {
       this._drawPuck(ctx, sim.puck, nowSec);
     }
 
