@@ -149,7 +149,7 @@ class HockeySimulation {
   // Step simulation by dt seconds; returns array of discrete events for audio/VFX/network
   step(dt, options = {}) {
     const events = [];
-    const { aiDifficulty = null } = options;
+    const { aiDifficulty = null, attractMode = false } = options;
 
     // Decay active power-up timers
     for (const pNum of [1, 2]) {
@@ -169,7 +169,7 @@ class HockeySimulation {
         events.push({ type: 'countdown', value: this.countdownVal });
       }
       this._movePaddleTowardTarget(this.p1, dt, 1);
-      if (!aiDifficulty) {
+      if (!aiDifficulty && !attractMode) {
         this._movePaddleTowardTarget(this.p2, dt, 2);
       }
       if (this.phaseTimer <= 0) {
@@ -187,9 +187,16 @@ class HockeySimulation {
       this.phaseTimer -= dt;
       // Allow paddles to keep drifting smoothly during goal celebration
       this._movePaddleTowardTarget(this.p1, dt, 1);
-      if (!aiDifficulty) this._movePaddleTowardTarget(this.p2, dt, 2);
+      if (!aiDifficulty && !attractMode) this._movePaddleTowardTarget(this.p2, dt, 2);
       if (this.phaseTimer <= 0) {
-        if (this.score1 >= this.targetScore || this.score2 >= this.targetScore) {
+        if (attractMode) {
+          this.score1 = 0;
+          this.score2 = 0;
+          this.startCountdown(Math.random() < 0.5 ? 1 : 2);
+          this.phase = 'playing';
+          this.puck.vx = (Math.random() - 0.5) * 260;
+          this.puck.vy = this.puck.y < ARENA.H / 2 ? -220 : 220;
+        } else if (this.score1 >= this.targetScore || this.score2 >= this.targetScore) {
           this.phase = 'finished';
           this.winner = this.score1 >= this.targetScore ? 1 : 2;
           events.push({ type: 'match_end', winner: this.winner });
@@ -207,8 +214,11 @@ class HockeySimulation {
     }
 
     // AI Decision
-    if (aiDifficulty) {
-      this._updateAI(dt, aiDifficulty);
+    if (attractMode) {
+      this._updateAI(dt, 'pro', 1);
+      this._updateAI(dt, 'pro', 2);
+    } else if (aiDifficulty) {
+      this._updateAI(dt, aiDifficulty, 2);
     }
 
     // Arcade Power-Up Orb Spawning
@@ -582,59 +592,65 @@ class HockeySimulation {
     return null;
   }
 
-  _updateAI(dt, difficulty) {
+  _updateAI(dt, difficulty, playerNum = 2) {
     const cfg = {
       easy: { speed: 380, reactY: ARENA.H * 0.44, aggression: 0.35, jitter: 28 },
       pro: { speed: 680, reactY: ARENA.H * 0.52, aggression: 0.72, jitter: 10 },
       nightmare: { speed: 1020, reactY: ARENA.H * 0.56, aggression: 0.96, jitter: 2 },
     }[difficulty] || { speed: 660, reactY: ARENA.H * 0.5, aggression: 0.7, jitter: 10 };
 
-    const puck = this.puck;
-    const ai = this.p2;
+    // Work in top-half coordinates by mirroring P1 vertically
+    const isBottom = playerNum === 1;
+    const puckX = this.puck.x;
+    const puckY = isBottom ? ARENA.H - this.puck.y : this.puck.y;
+    const puckVx = this.puck.vx;
+    const puckVy = isBottom ? -this.puck.vy : this.puck.vy;
+
+    const ai = isBottom ? this.p1 : this.p2;
+    const aiY = isBottom ? ARENA.H - ai.y : ai.y;
     let targetX = ARENA.W / 2;
     let targetY = 120;
 
     // Predict where the puck will be shortly
     const leadTime = difficulty === 'nightmare' ? 0.18 : difficulty === 'pro' ? 0.12 : 0.05;
-    const predX = Math.max(ARENA.WALL + 30, Math.min(ARENA.W - ARENA.WALL - 30, puck.x + puck.vx * leadTime));
-    const predY = puck.y + puck.vy * leadTime;
+    const predX = Math.max(ARENA.WALL + 30, Math.min(ARENA.W - ARENA.WALL - 30, puckX + puckVx * leadTime));
+    const predY = puckY + puckVy * leadTime;
 
-    if (puck.y < cfg.reactY && puck.vy <= 260) {
-      // Attack mode: get behind puck and strike toward bottom goal
-      const behindOffset = ai.r + puck.r + 12;
-      if (puck.y > ai.y - 10) {
-        // Aim slightly angled toward center-bottom goal
-        const goalAimX = ARENA.W / 2 + (puck.x > ARENA.W / 2 ? -40 : 40);
-        const dirX = goalAimX - puck.x;
-        const dirY = ARENA.H - puck.y;
+    if (puckY < cfg.reactY && puckVy <= 260) {
+      // Attack mode: get behind puck and strike toward opponent goal
+      const behindOffset = ai.r + this.puck.r + 12;
+      if (puckY > aiY - 10) {
+        const goalAimX = ARENA.W / 2 + (puckX > ARENA.W / 2 ? -40 : 40);
+        const dirX = goalAimX - puckX;
+        const dirY = ARENA.H - puckY;
         const len = Math.hypot(dirX, dirY) || 1;
         targetX = predX - (dirX / len) * (behindOffset * (1 - cfg.aggression * 0.7));
         targetY = predY - (dirY / len) * 6;
       } else {
         // Puck is behind AI! Retreat laterally around it without own-goaling
-        const clear = ai.r + puck.r + 18;
-        targetX = puck.x < ARENA.W / 2 ? puck.x + clear : puck.x - clear;
-        targetY = Math.max(ARENA.WALL + ai.r + 8, puck.y - clear * 0.85);
+        const clear = ai.r + this.puck.r + 18;
+        targetX = puckX < ARENA.W / 2 ? puckX + clear : puckX - clear;
+        targetY = Math.max(ARENA.WALL + ai.r + 8, puckY - clear * 0.85);
       }
     } else {
       // Defensive posture: track puck's predicted X trajectory near goal crease
-      const timeToGoal = puck.vy < -40 ? Math.min(0.6, (puck.y - 115) / -puck.vy) : 0.1;
-      let interceptX = puck.x + puck.vx * timeToGoal;
-      // Reflect predicted bank shot off side walls
+      const timeToGoal = puckVy < -40 ? Math.min(0.6, (puckY - 115) / -puckVy) : 0.1;
+      let interceptX = puckX + puckVx * timeToGoal;
       if (interceptX < ARENA.WALL) interceptX = ARENA.WALL + (ARENA.WALL - interceptX);
       if (interceptX > ARENA.W - ARENA.WALL) interceptX = 2 * (ARENA.W - ARENA.WALL) - interceptX;
 
       targetX = Math.max(ARENA.W / 2 - 125, Math.min(ARENA.W / 2 + 125, interceptX));
-      targetY = 105 + Math.sin(performance.now() * 0.003) * 14;
+      targetY = 105 + Math.sin(performance.now() * 0.003 + playerNum) * 14;
     }
 
-    // Clamp AI target inside top half and move with difficulty speed cap
+    // Clamp AI target inside its half and un-mirror for P1
     const r = ai.r;
     targetX = Math.max(ARENA.WALL + r, Math.min(ARENA.W - ARENA.WALL - r, targetX));
     targetY = Math.max(ARENA.WALL + r, Math.min(ARENA.H / 2 - r - 8, targetY));
+    const finalY = isBottom ? ARENA.H - targetY : targetY;
 
     const dx = targetX - ai.x;
-    const dy = targetY - ai.y;
+    const dy = finalY - ai.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 1) {
       const step = Math.min(dist, cfg.speed * dt);

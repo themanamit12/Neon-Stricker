@@ -1,0 +1,26 @@
+{
+  "name": "NEON STRIKER — High-Voltage Air Hockey",
+  "short_name": "Neon Striker",
+  "description": "High-graphics neon air hockey with real-time WebRTC Online PvP, AI, and Local 2-Player modes.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040814",
+  "theme_color": "#040814",
+  "categories": ["games", "sports"],
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Main Application Controller, Game Loop, Input Manager & UI Wiring
+// Main Application Controller, Game Loop, Input Manager, PWA & UI Wiring
 
 (function () {
   const canvas = document.getElementById('gameCanvas');
@@ -28,11 +28,11 @@
   const btnSound = document.getElementById('btnSound');
   const btnFullscreen = document.getElementById('btnFullscreen');
   const btnMenu = document.getElementById('btnMenu');
+  const btnInstallApp = document.getElementById('btnInstallApp');
+  const resumeRow = document.getElementById('resumeRow');
   const btnResumeGame = document.getElementById('btnResumeGame');
+  const btnQuitMatch = document.getElementById('btnQuitMatch');
 
-  const themeSelect = document.getElementById('themeSelect');
-  const scoreSelect = document.getElementById('scoreSelect');
-  const rulesSelect = document.getElementById('rulesSelect');
   const playerNameInput = document.getElementById('playerNameInput');
 
   // Online UI
@@ -59,12 +59,16 @@
   // App State
   let gameMode = 'none'; // 'none' | 'ai' | 'local' | 'online_host' | 'online_guest'
   let aiDifficulty = 'pro';
+  let selectedTheme = 'cyber';
+  let selectedScore = 7;
+  let selectedRules = 'classic';
   let paused = false;
   let localName = 'STRIKER';
   let opponentName = 'CPU';
   let bannerTimer = 0;
   let emoteTimer = 0;
   let lastCountdownShown = -1;
+  let deferredInstallPrompt = null;
 
   // Rematch flags for online mode
   let localRematchWanted = false;
@@ -87,6 +91,79 @@
   // Active touch map: pointerId -> playerNum (1 or 2)
   const pointerOwners = new Map();
 
+  // --- PWA Registration & Android Chrome Install Prompt ---
+  if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    btnInstallApp.classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    btnInstallApp.classList.add('hidden');
+  });
+
+  btnInstallApp.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playClick();
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch (_) {}
+    deferredInstallPrompt = null;
+    btnInstallApp.classList.add('hidden');
+  });
+
+  // --- Visual Settings Helpers ---
+  function applyThemeSelection(key) {
+    if (!THEMES[key]) return;
+    selectedTheme = key;
+    renderer.setTheme(key);
+    document.querySelectorAll('#themeSwatches .swatch-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.theme === key);
+    });
+  }
+
+  function applyScoreSelection(val) {
+    selectedScore = parseInt(val, 10) || 7;
+    document.querySelectorAll('#scoreGroup .seg-btn').forEach((b) => {
+      b.classList.toggle('active', parseInt(b.dataset.score, 10) === selectedScore);
+    });
+  }
+
+  function applyRulesSelection(val) {
+    selectedRules = val === 'arcade' ? 'arcade' : 'classic';
+    document.querySelectorAll('#rulesGroup .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.rules === selectedRules);
+    });
+  }
+
+  function startAttractDemo() {
+    gameMode = 'none';
+    paused = false;
+    renderer.setFlipPerspective(false);
+    sim.resetMatch(99, 'classic');
+    sim.phase = 'playing';
+    sim.puck.x = ARENA.W / 2;
+    sim.puck.y = ARENA.H / 2;
+    sim.puck.vx = 280;
+    sim.puck.vy = 360;
+    renderer.clearEffects();
+    centerBanner.classList.add('hidden');
+    p1NameTag.textContent = 'DEMO 1';
+    p2NameTag.textContent = 'DEMO 2';
+    targetScoreLabel.textContent = 'ATTRACT';
+    p1ScoreEl.textContent = '0';
+    p2ScoreEl.textContent = '0';
+  }
+
   // Network setup
   const net = new NeonNetwork({
     onRoomCreated: (code) => {
@@ -106,12 +183,9 @@
       if (net.role === 'host') {
         startOnlineHostMatch();
       } else {
-        if (info.theme) {
-          themeSelect.value = info.theme;
-          renderer.setTheme(info.theme);
-        }
-        if (info.targetScore) scoreSelect.value = String(info.targetScore);
-        if (info.ruleset) rulesSelect.value = info.ruleset;
+        if (info.theme) applyThemeSelection(info.theme);
+        if (info.targetScore) applyScoreSelection(info.targetScore);
+        if (info.ruleset) applyRulesSelection(info.ruleset);
         startOnlineGuestMatch();
       }
     },
@@ -126,11 +200,10 @@
       netBadge.classList.add('hidden');
       emoteBar.classList.add('hidden');
       if (gameMode.startsWith('online')) {
-        gameMode = 'none';
-        sim.phase = 'idle';
+        startAttractDemo();
         victoryModal.classList.add('hidden');
         menuModal.classList.remove('hidden');
-        btnResumeGame.classList.add('hidden');
+        resumeRow.classList.add('hidden');
         hostRoomBox.classList.add('hidden');
         joinStatus.classList.remove('hidden');
         joinStatusText.textContent = reason;
@@ -156,6 +229,7 @@
   }
   window.addEventListener('resize', handleResize);
   handleResize();
+  startAttractDemo();
 
   // Check URL ?room=XXXXXX deep link
   const params = new URLSearchParams(window.location.search);
@@ -163,7 +237,7 @@
   if (inviteRoom) {
     joinRoomInput.value = inviteRoom.toUpperCase().slice(0, 8);
     joinStatus.classList.remove('hidden');
-    joinStatusText.textContent = 'Invite link detected. Click JOIN to connect!';
+    joinStatusText.textContent = 'Invite link detected. Tap JOIN to connect!';
   }
 
   // --- UI Event Listeners ---
@@ -189,8 +263,28 @@
     });
   });
 
-  themeSelect.addEventListener('change', () => {
-    renderer.setTheme(themeSelect.value);
+  document.querySelectorAll('#themeSwatches .swatch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playClick();
+      applyThemeSelection(btn.dataset.theme);
+    });
+  });
+
+  document.querySelectorAll('#scoreGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playClick();
+      applyScoreSelection(btn.dataset.score);
+    });
+  });
+
+  document.querySelectorAll('#rulesGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playClick();
+      applyRulesSelection(btn.dataset.rules);
+    });
   });
 
   btnSound.addEventListener('click', () => {
@@ -241,9 +335,9 @@
     audio.playClick();
     if (gameMode !== 'none' && sim.phase !== 'finished') {
       if (!gameMode.startsWith('online')) paused = true;
-      btnResumeGame.classList.remove('hidden');
+      resumeRow.classList.remove('hidden');
     } else {
-      btnResumeGame.classList.add('hidden');
+      resumeRow.classList.add('hidden');
     }
     menuModal.classList.remove('hidden');
   });
@@ -253,6 +347,16 @@
     audio.playClick();
     paused = false;
     menuModal.classList.add('hidden');
+  });
+
+  btnQuitMatch.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    net.disconnect();
+    netBadge.classList.add('hidden');
+    emoteBar.classList.add('hidden');
+    resumeRow.classList.add('hidden');
+    startAttractDemo();
   });
 
   // Start VS AI
@@ -266,7 +370,7 @@
     opponentName = `CPU (${aiDifficulty.toUpperCase()})`;
     renderer.setFlipPerspective(false);
     initMatchHUD(localName, opponentName, false);
-    sim.resetMatch(parseInt(scoreSelect.value, 10), rulesSelect.value);
+    sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
     lastCountdownShown = -1;
@@ -283,7 +387,7 @@
     paused = false;
     renderer.setFlipPerspective(false);
     initMatchHUD('PLAYER 1', 'PLAYER 2', false);
-    sim.resetMatch(parseInt(scoreSelect.value, 10), rulesSelect.value);
+    sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
     lastCountdownShown = -1;
@@ -298,9 +402,9 @@
     localName = (playerNameInput.value || 'HOST').trim().toUpperCase();
     try {
       net.createRoom(localName, () => ({
-        theme: themeSelect.value,
-        targetScore: parseInt(scoreSelect.value, 10),
-        ruleset: rulesSelect.value,
+        theme: selectedTheme,
+        targetScore: selectedScore,
+        ruleset: selectedRules,
       }));
     } catch (err) {
       hostRoomBox.classList.remove('hidden');
@@ -358,7 +462,7 @@
     audio.unlock();
     audio.playClick();
     if (gameMode === 'ai' || gameMode === 'local') {
-      sim.resetMatch(parseInt(scoreSelect.value, 10), rulesSelect.value);
+      sim.resetMatch(selectedScore, selectedRules);
       sim.startCountdown(0);
       renderer.clearEffects();
       lastCountdownShown = -1;
@@ -379,13 +483,11 @@
     audio.unlock();
     audio.playClick();
     net.disconnect();
-    gameMode = 'none';
-    paused = false;
-    sim.phase = 'idle';
     netBadge.classList.add('hidden');
     emoteBar.classList.add('hidden');
     victoryModal.classList.add('hidden');
-    btnResumeGame.classList.add('hidden');
+    resumeRow.classList.add('hidden');
+    startAttractDemo();
     menuModal.classList.remove('hidden');
   });
 
@@ -398,7 +500,7 @@
     remoteRematchWanted = false;
     renderer.setFlipPerspective(false);
     initMatchHUD(`${localName} (YOU)`, opponentName, true);
-    sim.resetMatch(parseInt(scoreSelect.value, 10), rulesSelect.value);
+    sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
     renderer.clearEffects();
     lastCountdownShown = -1;
@@ -414,7 +516,7 @@
     netTarget.valid = false;
     renderer.setFlipPerspective(true);
     initMatchHUD(opponentName, `${localName} (YOU)`, true);
-    sim.resetMatch(parseInt(scoreSelect.value, 10), rulesSelect.value);
+    sim.resetMatch(selectedScore, selectedRules);
     sim.phase = 'countdown';
     renderer.clearEffects();
     lastCountdownShown = -1;
@@ -425,7 +527,7 @@
   function initMatchHUD(p1Label, p2Label, isOnline) {
     p1NameTag.textContent = p1Label;
     p2NameTag.textContent = p2Label;
-    targetScoreLabel.textContent = `TO ${scoreSelect.value}`;
+    targetScoreLabel.textContent = `TO ${selectedScore}`;
     p1ScoreEl.textContent = '0';
     p2ScoreEl.textContent = '0';
     if (isOnline) {
@@ -518,7 +620,6 @@
   function assignPointerToPlayer(e) {
     const pos = renderer.clientToArena(e.clientX, e.clientY);
     if (gameMode === 'local') {
-      // Bottom half controls P1, top half controls P2
       const owner = pos.y >= ARENA.H / 2 ? 1 : 2;
       pointerOwners.set(e.pointerId, owner);
       sim.setTarget(owner, pos.x, pos.y);
@@ -539,7 +640,6 @@
 
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse' && gameMode !== 'local') {
-      // Hover mouse moves local player smoothly without needing mouse button held down
       const pos = renderer.clientToArena(e.clientX, e.clientY);
       if (gameMode === 'online_guest') sim.setTarget(2, pos.x, pos.y);
       else if (gameMode === 'ai' || gameMode === 'online_host') sim.setTarget(1, pos.x, pos.y);
@@ -565,7 +665,6 @@
 
   function applyKeyboardInput(dt) {
     const kSpeed = 680 * dt;
-    // Player 1: WASD (or Arrows if not local 2P)
     let dx1 = 0;
     let dy1 = 0;
     if (keys.has('KeyA')) dx1 -= 1;
@@ -588,7 +687,6 @@
       sim.setTarget(pNum, p.tx + (dx1 / len) * kSpeed * sign, p.ty + (dy1 / len) * kSpeed * sign);
     }
 
-    // Player 2 in Local 2P: Arrow Keys
     if (gameMode === 'local') {
       let dx2 = 0;
       let dy2 = 0;
@@ -609,7 +707,6 @@
     bannerSub.textContent = sub;
     bannerMain.textContent = main;
     centerBanner.classList.remove('hidden');
-    // Retrigger pop animation
     bannerMain.style.animation = 'none';
     void bannerMain.offsetWidth;
     bannerMain.style.animation = '';
@@ -710,14 +807,18 @@
       if (emoteTimer <= 0) emoteToast.classList.add('hidden');
     }
 
-    if (!paused && gameMode !== 'none') {
+    if (gameMode === 'none') {
+      // Live silent attract-mode rally behind the glass menu
+      const events = sim.step(rawDt, { attractMode: true });
+      if (events.length) renderer.handleEvents(events);
+      p1ScoreEl.textContent = String(sim.score1);
+      p2ScoreEl.textContent = String(sim.score2);
+    } else if (!paused) {
       applyKeyboardInput(rawDt);
 
       if (gameMode === 'online_guest') {
-        // Local responsive paddle for Guest (P2)
         sim._movePaddleTowardTarget(sim.p2, rawDt, 2);
 
-        // Smooth dead-reckoning + interpolation for Puck and Host Paddle (P1)
         if (netTarget.valid) {
           if (sim.phase === 'playing') {
             netTarget.px += netTarget.pvx * rawDt;
