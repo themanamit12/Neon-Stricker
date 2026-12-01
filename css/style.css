@@ -166,8 +166,7 @@ html, body {
 
 /* Up & Down Arena Player Avatar Badges */
 .arena-player {
-  position: absolute;
-  left: 12px;
+  position: relative;
   z-index: 7;
   display: flex;
   align-items: center;
@@ -180,13 +179,11 @@ html, body {
 }
 
 .arena-player.top-player {
-  top: 12px;
   border: 1px solid rgba(255, 42, 133, 0.45);
   box-shadow: 0 0 14px rgba(255, 42, 133, 0.22);
 }
 
 .arena-player.bot-player {
-  bottom: 12px;
   border: 1px solid rgba(0, 243, 255, 0.45);
   box-shadow: 0 0 14px rgba(0, 243, 255, 0.22);
 }
@@ -321,6 +318,60 @@ html, body {
   padding-top: 8px;
 }
 
+.stage-board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.arena-edge {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.arena-edge-top {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  z-index: 7;
+  padding: 0 12px;
+  justify-content: flex-start;
+}
+
+.arena-edge-bot {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  z-index: 9;
+  padding: 0 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stage-wrap.hud-outside .arena-edge-top {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  padding: 0 2px 8px;
+}
+
+.stage-wrap.hud-outside .arena-edge-bot {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  padding: 8px 2px 0;
+  align-items: center;
+}
+
 .canvas-frame {
   position: relative;
   display: flex;
@@ -403,14 +454,13 @@ html, body {
 
 /* Right-Side Quick Chat Launcher & Drawer */
 .quick-chat-wrap {
-  position: absolute;
-  right: 10px;
-  bottom: 12px;
+  position: relative;
   z-index: 9;
+  margin-left: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  pointer-events: auto;
 }
 
 .chat-toggle-btn {
@@ -436,6 +486,10 @@ html, body {
 }
 
 .emote-bar {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: stretch;

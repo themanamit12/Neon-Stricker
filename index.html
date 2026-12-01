@@ -49,63 +49,71 @@
     </header>
 
     <!-- Main Playfield Stage -->
-    <main class="stage-wrap">
-      <div class="canvas-frame" id="canvasFrame">
-        <canvas id="gameCanvas"></canvas>
-
-        <!-- Up & Down Player Avatar Badges -->
-        <div class="arena-player top-player" id="topPlayerChip">
-          <span class="arena-avatar" id="topAvatarBadge">🤖</span>
-          <span class="arena-name" id="topNameTag">DEMO 2</span>
-        </div>
-        <div class="arena-player bot-player" id="botPlayerChip">
-          <span class="arena-avatar" id="botAvatarBadge">⚡</span>
-          <span class="arena-name" id="botNameTag">DEMO 1</span>
-        </div>
-
-        <!-- Center Countdown / Goal / Encouragement Banner Overlay -->
-        <div class="center-banner hidden" id="centerBanner">
-          <div class="banner-sub" id="bannerSub">GET READY</div>
-          <div class="banner-main" id="bannerMain">3</div>
-          <div class="banner-encourage hidden" id="bannerEncourage"></div>
-        </div>
-
-        <!-- Right-Side Quick Chat Launcher + Custom Chat Drawer (Battle) -->
-        <div class="quick-chat-wrap hidden" id="quickChatWrap">
-          <div class="emote-bar hidden" id="emoteBar">
-            <div class="preset-col">
-              <button class="emote-btn" data-emote="NICE SHOT! ⚡">⚡ NICE SHOT!</button>
-              <button class="emote-btn" data-emote="CLOSE ONE! 🔥">🔥 CLOSE ONE!</button>
-              <button class="emote-btn" data-emote="TOO FAST! 🚀">🚀 TOO FAST!</button>
-              <button class="emote-btn" data-emote="MY BAD! 😅">😅 MY BAD!</button>
-              <button class="emote-btn" data-emote="GG! 🏆">🏆 GG!</button>
-            </div>
-            <div class="emoji-strip" id="emojiStrip">
-              <button type="button" class="emoji-pick-btn" data-emoji="⚡">⚡</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="🔥">🔥</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="🚀">🚀</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="😂">😂</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="😎">😎</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="👏">👏</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="💪">💪</button>
-              <button type="button" class="emoji-pick-btn" data-emoji="🏆">🏆</button>
-            </div>
-            <div class="chat-input-row">
-              <input
-                type="text"
-                id="chatInput"
-                maxlength="40"
-                placeholder="Type message..."
-                autocomplete="off"
-              />
-              <button type="button" class="chat-send-btn" id="btnSendChat" title="Send Message">➤</button>
-            </div>
+    <main class="stage-wrap" id="stageWrap">
+      <div class="stage-board" id="stageBoard">
+        <!-- Top Player Avatar Bar -->
+        <div class="arena-edge arena-edge-top">
+          <div class="arena-player top-player" id="topPlayerChip">
+            <span class="arena-avatar" id="topAvatarBadge">🤖</span>
+            <span class="arena-name" id="topNameTag">DEMO 2</span>
           </div>
-          <button class="chat-toggle-btn" id="btnToggleChat" title="Quick & Custom Chat">💬</button>
         </div>
 
-        <!-- Catchy Incoming Chat / Emote Message View -->
-        <div class="emote-toast hidden" id="emoteToast"></div>
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="gameCanvas"></canvas>
+
+          <!-- Center Countdown / Goal / Encouragement Banner Overlay -->
+          <div class="center-banner hidden" id="centerBanner">
+            <div class="banner-sub" id="bannerSub">GET READY</div>
+            <div class="banner-main" id="bannerMain">3</div>
+            <div class="banner-encourage hidden" id="bannerEncourage"></div>
+          </div>
+
+          <!-- Catchy Incoming Chat / Emote Message View -->
+          <div class="emote-toast hidden" id="emoteToast"></div>
+        </div>
+
+        <!-- Bottom Player Avatar + Chat Launcher Bar -->
+        <div class="arena-edge arena-edge-bot">
+          <div class="arena-player bot-player" id="botPlayerChip">
+            <span class="arena-avatar" id="botAvatarBadge">⚡</span>
+            <span class="arena-name" id="botNameTag">DEMO 1</span>
+          </div>
+
+          <!-- Quick Chat Launcher + Custom Chat Drawer (Battle) -->
+          <div class="quick-chat-wrap hidden" id="quickChatWrap">
+            <div class="emote-bar hidden" id="emoteBar">
+              <div class="preset-col">
+                <button class="emote-btn" data-emote="NICE SHOT! ⚡">⚡ NICE SHOT!</button>
+                <button class="emote-btn" data-emote="CLOSE ONE! 🔥">🔥 CLOSE ONE!</button>
+                <button class="emote-btn" data-emote="TOO FAST! 🚀">🚀 TOO FAST!</button>
+                <button class="emote-btn" data-emote="MY BAD! 😅">😅 MY BAD!</button>
+                <button class="emote-btn" data-emote="GG! 🏆">🏆 GG!</button>
+              </div>
+              <div class="emoji-strip" id="emojiStrip">
+                <button type="button" class="emoji-pick-btn" data-emoji="⚡">⚡</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="🔥">🔥</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="🚀">🚀</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="😂">😂</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="😎">😎</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="👏">👏</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="💪">💪</button>
+                <button type="button" class="emoji-pick-btn" data-emoji="🏆">🏆</button>
+              </div>
+              <div class="chat-input-row">
+                <input
+                  type="text"
+                  id="chatInput"
+                  maxlength="40"
+                  placeholder="Type message..."
+                  autocomplete="off"
+                />
+                <button type="button" class="chat-send-btn" id="btnSendChat" title="Send Message">➤</button>
+              </div>
+            </div>
+            <button class="chat-toggle-btn" id="btnToggleChat" title="Quick & Custom Chat">💬</button>
+          </div>
+        </div>
       </div>
     </main>
 

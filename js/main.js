@@ -411,7 +411,17 @@
   // Resize handling
   function handleResize() {
     const rect = stageWrap.getBoundingClientRect();
-    renderer.resize(rect.width - 12, rect.height - 12);
+    const availW = Math.max(240, rect.width - 12);
+    const availH = Math.max(400, rect.height - 12);
+    const idealH = availW / (ARENA.W / ARENA.H);
+    const extraV = availH - idealH;
+
+    // Move top/bottom player badges & chat launcher outside the rink when vertical space is available
+    const hudOutside = extraV >= 56 && availH >= 486;
+    stageWrap.classList.toggle('hud-outside', hudOutside);
+
+    const hudReserve = hudOutside ? 88 : 0;
+    renderer.resize(availW, Math.max(400, availH - hudReserve));
   }
   window.addEventListener('resize', handleResize);
   handleResize();
