@@ -340,6 +340,20 @@
             </div>
           </div>
 
+          <div class="setting-col">
+            <label>STRIKER SKIN <span class="skin-count-pill" id="skinUnlockPill">1 / 7 UNLOCKED</span></label>
+            <button type="button" class="skin-trigger-btn" id="btnOpenSkins">
+              <span class="skin-trigger-left">
+                <canvas class="skin-mini-canvas" id="equippedSkinCanvas" width="44" height="44"></canvas>
+                <span class="skin-trigger-meta">
+                  <strong id="equippedSkinName">VOLT CORE</strong>
+                  <span id="equippedSkinDesc">Classic 3-arc cyber ring</span>
+                </span>
+              </span>
+              <span class="skin-trigger-cta">SKINS ▸</span>
+            </button>
+          </div>
+
           <div class="setting-row-two">
             <div class="setting-col">
               <label>GOALS TO WIN</label>
@@ -415,6 +429,26 @@
       </div>
     </div>
 
+    <!-- Striker Skins & VS AI Achievements Popup -->
+    <div class="modal-backdrop hidden" id="skinModal">
+      <div class="glass-panel skin-modal-panel" role="dialog" aria-modal="true" aria-label="Choose Striker Skin">
+        <div class="avatar-modal-head">
+          <div>
+            <div class="title-eyebrow">VS AI ACHIEVEMENTS</div>
+            <h2 class="avatar-modal-title">STRIKER SKINS</h2>
+          </div>
+          <div class="skin-modal-head-right">
+            <span class="skin-count-pill" id="skinModalCount">1 / 7</span>
+            <button type="button" class="icon-btn" id="btnCloseSkinModal" title="Close">✕</button>
+          </div>
+        </div>
+
+        <div class="skin-grid" id="skinGrid"></div>
+
+        <button type="button" class="neon-btn primary full" id="btnDoneSkinModal">DONE</button>
+      </div>
+    </div>
+
     <!-- Victory / Post-Match Overlay -->
     <div class="modal-backdrop hidden" id="victoryModal">
       <div class="glass-panel victory-panel">
@@ -422,6 +456,7 @@
         <h2 class="victory-title" id="victoryTitle">VICTORY</h2>
         <div class="victory-score" id="victoryScore">7 - 4</div>
         <div class="victory-stats" id="victoryStats"></div>
+        <div class="victory-unlocks hidden" id="victoryUnlocks"></div>
         <div class="victory-actions">
           <button class="neon-btn primary" id="btnRematch">REMATCH</button>
           <button class="neon-btn ghost" id="btnBackToMenu">MAIN MENU</button>

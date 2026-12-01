@@ -52,6 +52,51 @@ const THEMES = {
   },
 };
 
+const STRIKER_SKINS = {
+  volt: {
+    id: 'volt',
+    name: 'Volt Core',
+    desc: 'Classic 3-arc cyber ring',
+    requirement: 'Unlocked by default',
+  },
+  hex: {
+    id: 'hex',
+    name: 'Reactor Hex',
+    desc: 'Rotating hexagonal reactor & prism',
+    requirement: 'Win 1 VS AI match',
+  },
+  aegis: {
+    id: 'aegis',
+    name: 'Aegis Shield',
+    desc: 'Armored double ring & shield crest',
+    requirement: 'Shutout win vs AI (0 goals conceded)',
+  },
+  turbine: {
+    id: 'turbine',
+    name: 'Turbo Blade',
+    desc: 'High-RPM slanted turbine blades',
+    requirement: 'Win vs AI with 3+ Hyper Shots or 1350+ px/s',
+  },
+  starburst: {
+    id: 'starburst',
+    name: 'Cyber Star',
+    desc: '4-point star core & orbital satellites',
+    requirement: 'Defeat CYBER PRO AI',
+  },
+  crown: {
+    id: 'crown',
+    name: 'Nightmare Apex',
+    desc: 'Counter-rotating rings & apex crown',
+    requirement: 'Defeat NIGHTMARE AI',
+  },
+  crest: {
+    id: 'crest',
+    name: 'Pilot Crest',
+    desc: 'Your glowing initial forged at the core',
+    requirement: 'Reach 5 total VS AI wins',
+  },
+};
+
 class NeonRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -61,6 +106,8 @@ class NeonRenderer {
     this.dpr = 1;
     this.scale = 1;
     this.flipPerspective = false;
+    this.paddleSkins = { 1: 'volt', 2: 'volt' };
+    this.paddleInitials = { 1: 'P', 2: 'C' };
 
     // Offscreen cached rink background + glow sprites
     this.rinkCache = document.createElement('canvas');
@@ -94,6 +141,25 @@ class NeonRenderer {
       this.flipPerspective = flip;
       this._buildRinkCache();
     }
+  }
+
+  setPaddleSkin(playerNum, skinId, labelText = '') {
+    const num = playerNum === 2 ? 2 : 1;
+    this.paddleSkins[num] = STRIKER_SKINS[skinId] ? skinId : 'volt';
+    const clean = String(labelText || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean) {
+      this.paddleInitials[num] = clean[0];
+    }
+  }
+
+  drawSkinPreview(targetCanvas, skinId, color, initialChar = 'S') {
+    if (!targetCanvas) return;
+    const ctx = targetCanvas.getContext('2d');
+    const w = targetCanvas.width;
+    const h = targetCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const r = Math.min(w, h) * 0.4;
+    this._drawPaddleAt(ctx, w / 2, h / 2, r, color, false, 0.7, skinId, initialChar);
   }
 
   resize(maxW, maxH) {
@@ -669,8 +735,8 @@ class NeonRenderer {
     ctx.restore(); // end additive
 
     // 5. Crisp Foreground Entities (Paddles & Puck)
-    this._drawPaddle(ctx, sim.p2, th.p2, sim.effects[2].giant > 0, nowSec);
-    this._drawPaddle(ctx, sim.p1, th.p1, sim.effects[1].giant > 0, nowSec);
+    this._drawPaddle(ctx, sim.p2, th.p2, sim.effects[2].giant > 0, nowSec, this.paddleSkins[2], this.paddleInitials[2]);
+    this._drawPaddle(ctx, sim.p1, th.p1, sim.effects[1].giant > 0, nowSec, this.paddleSkins[1], this.paddleInitials[1]);
 
     if (sim.phase !== 'goal' && sim.phase !== 'countdown') {
       this._drawPuck(ctx, sim.puck, nowSec);
@@ -829,35 +895,251 @@ class NeonRenderer {
     }
   }
 
-  _drawPaddle(ctx, p, color, isGiant, nowSec) {
-    const x = this._vx(p.x);
-    const y = this._vy(p.y);
-    const r = p.r;
-
-    ctx.save();
-    ctx.translate(x, y);
-
-    // Outer neon halo ring
+  _drawCenterKnob(ctx, r, color, radiusRatio = 0.34) {
+    const kr = r * radiusRatio;
+    const knobGrad = ctx.createRadialGradient(-kr * 0.25, -kr * 0.25, 1, 0, 0, kr);
+    knobGrad.addColorStop(0, '#ffffff');
+    knobGrad.addColorStop(0.45, color);
+    knobGrad.addColorStop(1, '#091124');
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#070d1c';
+    ctx.arc(0, 0, kr, 0, Math.PI * 2);
+    ctx.fillStyle = knobGrad;
     ctx.fill();
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = color;
-    ctx.stroke();
+  }
 
-    // Inner bright core rim
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 2.5, 0, Math.PI * 2);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
+  _drawPaddleSkinEmblem(ctx, r, color, isGiant, nowSec, skinId, initial) {
+    const spinMul = isGiant ? 2.1 : 1.0;
 
-    // Rotating cyber segments
+    if (skinId === 'hex') {
+      // Rotating hexagonal reactor ring + counter-rotating inner prism
+      ctx.save();
+      ctx.rotate(nowSec * 1.15 * spinMul);
+      ctx.strokeStyle = this._withAlpha(color, 0.85);
+      ctx.lineWidth = Math.max(1.8, r * 0.068);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = Math.cos(a) * r * 0.68;
+        const py = Math.sin(a) * r * 0.68;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-nowSec * 1.65 * spinMul);
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = this._withAlpha(color, 0.24);
+      ctx.lineWidth = Math.max(1.4, r * 0.048);
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
+        const px = Math.cos(a) * r * 0.44;
+        const py = Math.sin(a) * r * 0.44;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      this._drawCenterKnob(ctx, r, color, 0.2);
+      return;
+    }
+
+    if (skinId === 'aegis') {
+      // Armored double ring with 4 cardinal notches + shield emblem
+      ctx.strokeStyle = this._withAlpha(color, 0.72);
+      ctx.lineWidth = Math.max(1.6, r * 0.06);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.rotate(nowSec * 0.55 * spinMul);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, r * 0.075);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r * 0.54, Math.sin(a) * r * 0.54);
+        ctx.lineTo(Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.76);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Central shield crest
+      const s = r * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 0.95);
+      ctx.lineTo(s * 0.85, -s * 0.52);
+      ctx.lineTo(s * 0.72, s * 0.25);
+      ctx.lineTo(0, s * 1.0);
+      ctx.lineTo(-s * 0.72, s * 0.25);
+      ctx.lineTo(-s * 0.85, -s * 0.52);
+      ctx.closePath();
+      ctx.fillStyle = this._withAlpha(color, 0.34);
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.6, r * 0.055);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      return;
+    }
+
+    if (skinId === 'turbine') {
+      // Spinning slanted turbine blades + inner hub ring
+      ctx.save();
+      ctx.rotate(nowSec * 3.8 * spinMul);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.22, -r * 0.06);
+        ctx.quadraticCurveTo(r * 0.52, -r * 0.24, r * 0.74, -r * 0.02);
+        ctx.quadraticCurveTo(r * 0.48, -r * 0.03, r * 0.22, r * 0.09);
+        ctx.closePath();
+        ctx.fillStyle = i % 2 === 0 ? this._withAlpha(color, 0.82) : 'rgba(255, 255, 255, 0.78)';
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      this._drawCenterKnob(ctx, r, color, 0.24);
+      return;
+    }
+
+    if (skinId === 'starburst') {
+      // Orbital dots + 4-point neon star core
+      ctx.save();
+      ctx.rotate(-nowSec * 1.9 * spinMul);
+      ctx.strokeStyle = this._withAlpha(color, 0.45);
+      ctx.lineWidth = Math.max(1.2, r * 0.035);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68, Math.max(2, r * 0.075), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(nowSec * 1.2 * spinMul);
+      ctx.beginPath();
+      const outer = r * 0.54;
+      const inner = r * 0.19;
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? outer : inner;
+        const a = (i * Math.PI) / 4;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = this._withAlpha(color, 0.38);
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.6, r * 0.055);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+
+      this._drawCenterKnob(ctx, r, color, 0.16);
+      return;
+    }
+
+    if (skinId === 'crown') {
+      // Dual counter-rotating rings + glowing apex crown emblem
+      ctx.save();
+      ctx.rotate(nowSec * 1.6 * spinMul);
+      ctx.strokeStyle = this._withAlpha(color, 0.85);
+      ctx.lineWidth = Math.max(1.6, r * 0.055);
+      for (let i = 0; i < 4; i++) {
+        const s = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.72, s, s + 0.95);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-nowSec * 2.1 * spinMul);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = Math.max(1.3, r * 0.042);
+      for (let i = 0; i < 3; i++) {
+        const s = (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.56, s, s + 1.25);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3-peak neon crown centered inside core
+      const cw = r * 0.42;
+      const ch = r * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(-cw * 0.82, ch * 0.65);
+      ctx.lineTo(-cw, -ch * 0.45);
+      ctx.lineTo(-cw * 0.42, ch * 0.08);
+      ctx.lineTo(0, -ch * 0.88);
+      ctx.lineTo(cw * 0.42, ch * 0.08);
+      ctx.lineTo(cw, -ch * 0.45);
+      ctx.lineTo(cw * 0.82, ch * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = this._withAlpha(color, 0.42);
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.6, r * 0.055);
+      ctx.strokeStyle = '#ffd447';
+      ctx.stroke();
+      return;
+    }
+
+    if (skinId === 'crest') {
+      // Dual crest arc + player's glowing first initial in center
+      ctx.save();
+      ctx.rotate(nowSec * 0.9 * spinMul);
+      ctx.strokeStyle = this._withAlpha(color, 0.78);
+      ctx.lineWidth = Math.max(1.8, r * 0.062);
+      for (let i = 0; i < 2; i++) {
+        const s = i * Math.PI;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.68, s - 0.8, s + 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+      ctx.fillStyle = this._withAlpha(color, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = Math.max(1.2, r * 0.038);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = Math.max(6, r * 0.28);
+      ctx.font = `900 ${Math.round(r * 0.56)}px Orbitron, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((initial || 'P')[0], 0, 1);
+      ctx.shadowBlur = 0;
+      return;
+    }
+
+    // Default 'volt': classic 3 rotating cyber segments + center knob
     ctx.save();
     ctx.rotate(nowSec * (isGiant ? 2.8 : 1.4));
     ctx.strokeStyle = this._withAlpha(color, 0.72);
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = Math.max(1.6, r * 0.068);
     for (let i = 0; i < 3; i++) {
       const start = (i * Math.PI * 2) / 3;
       ctx.beginPath();
@@ -866,17 +1148,37 @@ class NeonRenderer {
     }
     ctx.restore();
 
-    // Center striker handle knob
-    const knobGrad = ctx.createRadialGradient(-3, -3, 1, 0, 0, r * 0.34);
-    knobGrad.addColorStop(0, '#ffffff');
-    knobGrad.addColorStop(0.45, color);
-    knobGrad.addColorStop(1, '#091124');
+    this._drawCenterKnob(ctx, r, color, 0.34);
+  }
+
+  _drawPaddleAt(ctx, x, y, r, color, isGiant, nowSec, skinId = 'volt', initial = 'P') {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer neon halo ring
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
-    ctx.fillStyle = knobGrad;
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#070d1c';
     ctx.fill();
+    ctx.lineWidth = Math.max(2.6, r * 0.118);
+    ctx.strokeStyle = color;
+    ctx.stroke();
+
+    // Inner bright core rim
+    const rimInset = Math.max(1.6, r * 0.065);
+    ctx.beginPath();
+    ctx.arc(0, 0, r - rimInset, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1, r * 0.036);
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    this._drawPaddleSkinEmblem(ctx, r, color, isGiant, nowSec, skinId, initial);
 
     ctx.restore();
+  }
+
+  _drawPaddle(ctx, p, color, isGiant, nowSec, skinId = 'volt', initial = 'P') {
+    this._drawPaddleAt(ctx, this._vx(p.x), this._vy(p.y), p.r, color, isGiant, nowSec, skinId, initial);
   }
 
   _drawPuck(ctx, puck, nowSec) {

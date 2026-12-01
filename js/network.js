@@ -219,7 +219,7 @@ class NeonNetwork {
     }
   }
 
-  createRoom(playerName, playerAvatar, matchConfig) {
+  createRoom(playerName, playerAvatar, matchConfig, playerSkin = 'volt') {
     this.disconnect();
     this._ensurePeerJS();
 
@@ -249,12 +249,12 @@ class NeonNetwork {
         conn.close();
         return;
       }
-      this._setupConnection(conn, playerName, playerAvatar, matchConfig);
+      this._setupConnection(conn, playerName, playerAvatar, matchConfig, null, playerSkin);
     });
 
     this.peer.on('error', (err) => {
       if (err.type === 'unavailable-id') {
-        this.createRoom(playerName, playerAvatar, matchConfig);
+        this.createRoom(playerName, playerAvatar, matchConfig, playerSkin);
         return;
       }
       this.callbacks.onError?.(this._formatPeerError(err));
@@ -263,7 +263,7 @@ class NeonNetwork {
     return code;
   }
 
-  joinRoom(code, playerName, playerAvatar) {
+  joinRoom(code, playerName, playerAvatar, playerSkin = 'volt') {
     this.disconnect();
     this._ensurePeerJS();
 
@@ -295,7 +295,7 @@ class NeonNetwork {
         reliable: false,
         serialization: 'json',
       });
-      this._setupConnection(conn, playerName, playerAvatar, null, timeout);
+      this._setupConnection(conn, playerName, playerAvatar, null, timeout, playerSkin);
     });
 
     this.peer.on('error', (err) => {
@@ -304,7 +304,7 @@ class NeonNetwork {
     });
   }
 
-  _setupConnection(conn, playerName, playerAvatar, matchConfig, connectTimeout = null) {
+  _setupConnection(conn, playerName, playerAvatar, matchConfig, connectTimeout = null, playerSkin = 'volt') {
     this.conn = conn;
 
     conn.on('open', () => {
@@ -318,7 +318,12 @@ class NeonNetwork {
         this._stopHeartbeat();
         this._updateRoomStatus(this.roomCode, 'playing');
       } else if (this.role === 'guest') {
-        this.send({ type: 'hello', name: playerName, avatar: playerAvatar || 'volt' });
+        this.send({
+          type: 'hello',
+          name: playerName,
+          avatar: playerAvatar || 'volt',
+          skin: playerSkin || 'volt',
+        });
       }
       this._emitStatus('P2P Link Established!');
     });
@@ -340,6 +345,7 @@ class NeonNetwork {
           type: 'welcome',
           name: playerName,
           avatar: playerAvatar || 'volt',
+          skin: playerSkin || 'volt',
           theme: cfg.theme,
           targetScore: cfg.targetScore,
           ruleset: cfg.ruleset,
@@ -347,6 +353,7 @@ class NeonNetwork {
         this.callbacks.onPeerReady?.({
           opponentName: msg.name || 'CHALLENGER',
           opponentAvatar: msg.avatar || 'volt',
+          opponentSkin: msg.skin || 'volt',
         });
         return;
       }
@@ -354,6 +361,7 @@ class NeonNetwork {
         this.callbacks.onPeerReady?.({
           opponentName: msg.name || 'HOST',
           opponentAvatar: msg.avatar || 'volt',
+          opponentSkin: msg.skin || 'volt',
           theme: msg.theme,
           targetScore: msg.targetScore,
           ruleset: msg.ruleset,

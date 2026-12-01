@@ -56,6 +56,16 @@
   const btnGoogleSignOut = document.getElementById('btnGoogleSignOut');
   const syncDot = document.getElementById('syncDot');
   const syncSummaryText = document.getElementById('syncSummaryText');
+  const btnOpenSkins = document.getElementById('btnOpenSkins');
+  const skinUnlockPill = document.getElementById('skinUnlockPill');
+  const equippedSkinCanvas = document.getElementById('equippedSkinCanvas');
+  const equippedSkinName = document.getElementById('equippedSkinName');
+  const equippedSkinDesc = document.getElementById('equippedSkinDesc');
+  const skinModal = document.getElementById('skinModal');
+  const skinModalCount = document.getElementById('skinModalCount');
+  const btnCloseSkinModal = document.getElementById('btnCloseSkinModal');
+  const btnDoneSkinModal = document.getElementById('btnDoneSkinModal');
+  const skinGrid = document.getElementById('skinGrid');
   const careerPill = document.getElementById('careerPill');
   const historySummary = document.getElementById('historySummary');
   const historyList = document.getElementById('historyList');
@@ -81,6 +91,7 @@
   const victoryTitle = document.getElementById('victoryTitle');
   const victoryScore = document.getElementById('victoryScore');
   const victoryStats = document.getElementById('victoryStats');
+  const victoryUnlocks = document.getElementById('victoryUnlocks');
   const btnRematch = document.getElementById('btnRematch');
   const btnBackToMenu = document.getElementById('btnBackToMenu');
   const rematchStatus = document.getElementById('rematchStatus');
@@ -108,6 +119,9 @@
   let paused = false;
   let localName = 'STRIKER';
   let selectedAvatar = 'volt';
+  let unlockedSkins = ['volt'];
+  let selectedSkin = 'volt';
+  let aiWins = 0;
   let authUser = null;
   let syncUpdatedAt = 0;
   let localProfileEditedAt = 0;
@@ -115,6 +129,7 @@
   let syncBusy = false;
   let opponentName = 'CPU';
   let opponentAvatar = 'mecha';
+  let opponentSkin = 'volt';
   let p1GoalLabel = 'PLAYER 1';
   let p2GoalLabel = 'PLAYER 2';
   let matchRecorded = false;
@@ -182,6 +197,10 @@
     document.querySelectorAll('#themeSwatches .swatch-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.theme === key);
     });
+    syncEquippedSkinUI();
+    if (skinModal && !skinModal.classList.contains('hidden')) {
+      renderSkinGrid();
+    }
   }
 
   function applyScoreSelection(val) {
@@ -220,6 +239,7 @@
     p1GoalLabel = 'DEMO 1';
     p2GoalLabel = 'DEMO 2';
     targetScoreLabel.textContent = 'ATTRACT';
+    syncActiveMatchSkins();
   }
 
   // --- Player Identity & Fight History Persistence ---
@@ -321,6 +341,127 @@
     avatarModal?.classList.add('hidden');
   }
 
+  function normalizeSkin(id) {
+    return typeof id === 'string' && STRIKER_SKINS[id] ? id : 'volt';
+  }
+
+  function normalizeUnlockedList(arr) {
+    const set = new Set(['volt']);
+    if (Array.isArray(arr)) {
+      for (const id of arr) {
+        if (typeof id === 'string' && STRIKER_SKINS[id]) set.add(id);
+      }
+    }
+    return Object.keys(STRIKER_SKINS).filter((id) => set.has(id));
+  }
+
+  function getAiBossSkin(diff) {
+    if (diff === 'nightmare') return 'crown';
+    if (diff === 'pro') return 'starburst';
+    return 'volt';
+  }
+
+  function syncActiveMatchSkins() {
+    if (gameMode === 'online_guest') {
+      renderer.setPaddleSkin(2, selectedSkin, localName);
+      renderer.setPaddleSkin(1, opponentSkin, opponentName);
+    } else if (gameMode === 'online_host') {
+      renderer.setPaddleSkin(1, selectedSkin, localName);
+      renderer.setPaddleSkin(2, opponentSkin, opponentName);
+    } else if (gameMode === 'ai') {
+      renderer.setPaddleSkin(1, selectedSkin, localName);
+      renderer.setPaddleSkin(2, getAiBossSkin(aiDifficulty), aiDifficulty);
+    } else if (gameMode === 'local') {
+      renderer.setPaddleSkin(1, selectedSkin, localName);
+      renderer.setPaddleSkin(2, 'volt', 'PLAYER 2');
+    } else {
+      renderer.setPaddleSkin(1, selectedSkin, localName);
+      renderer.setPaddleSkin(2, 'starburst', 'DEMO');
+    }
+  }
+
+  function syncEquippedSkinUI() {
+    if (!unlockedSkins.includes(selectedSkin)) {
+      selectedSkin = 'volt';
+    }
+    const total = Object.keys(STRIKER_SKINS).length;
+    const count = unlockedSkins.length;
+    const skin = STRIKER_SKINS[selectedSkin] || STRIKER_SKINS.volt;
+    const p1Color = (THEMES[selectedTheme] && THEMES[selectedTheme].p1) || '#00f3ff';
+    const initial = (localName || 'S').trim()[0] || 'S';
+
+    if (skinUnlockPill) skinUnlockPill.textContent = `${count} / ${total} UNLOCKED`;
+    if (skinModalCount) skinModalCount.textContent = `${count} / ${total}`;
+    if (equippedSkinName) equippedSkinName.textContent = skin.name.toUpperCase();
+    if (equippedSkinDesc) equippedSkinDesc.textContent = skin.desc;
+    if (equippedSkinCanvas) renderer.drawSkinPreview(equippedSkinCanvas, skin.id, p1Color, initial);
+    syncActiveMatchSkins();
+  }
+
+  function renderSkinGrid() {
+    if (!skinGrid) return;
+    const p1Color = (THEMES[selectedTheme] && THEMES[selectedTheme].p1) || '#00f3ff';
+    const initial = (localName || 'S').trim()[0] || 'S';
+
+    skinGrid.innerHTML = Object.values(STRIKER_SKINS)
+      .map((skin) => {
+        const isUnlocked = unlockedSkins.includes(skin.id);
+        const isEquipped = selectedSkin === skin.id;
+        const cardCls = isEquipped ? 'equipped' : isUnlocked ? 'unlocked' : 'locked';
+        const statusCls = isEquipped ? 'equipped' : isUnlocked ? 'unlocked' : 'locked';
+        const statusTxt = isEquipped ? 'EQUIPPED' : isUnlocked ? 'TAP TO EQUIP' : '🔒 LOCKED';
+        return `
+          <button type="button" class="skin-card ${cardCls}" data-skin="${skin.id}">
+            <canvas class="skin-card-canvas" data-preview-skin="${skin.id}" width="68" height="68"></canvas>
+            <div class="skin-card-name">${escapeHtml(skin.name)}</div>
+            <span class="skin-card-status ${statusCls}">${statusTxt}</span>
+            <div class="skin-card-req">${escapeHtml(isUnlocked ? skin.desc : skin.requirement)}</div>
+          </button>
+        `;
+      })
+      .join('');
+
+    skinGrid.querySelectorAll('canvas[data-preview-skin]').forEach((cv) => {
+      renderer.drawSkinPreview(cv, cv.dataset.previewSkin, p1Color, initial);
+    });
+
+    skinGrid.querySelectorAll('.skin-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const skinId = btn.dataset.skin;
+        if (!unlockedSkins.includes(skinId)) return;
+        audio.unlock();
+        audio.playClick();
+        selectedSkin = skinId;
+        persistProfileState();
+        syncEquippedSkinUI();
+        renderSkinGrid();
+      });
+    });
+  }
+
+  function evaluateAiAchievements(oppScore) {
+    aiWins += 1;
+    const rules = [
+      ['hex', aiWins >= 1],
+      ['aegis', oppScore === 0],
+      ['turbine', (sim.stats.hyperShots || 0) >= 3 || (sim.stats.topSpeed || 0) >= 1350],
+      ['starburst', aiDifficulty === 'pro'],
+      ['crown', aiDifficulty === 'nightmare'],
+      ['crest', aiWins >= 5],
+    ];
+    const newlyUnlocked = [];
+    for (const [skinId, earned] of rules) {
+      if (earned && !unlockedSkins.includes(skinId)) {
+        unlockedSkins.push(skinId);
+        newlyUnlocked.push(skinId);
+      }
+    }
+    unlockedSkins = normalizeUnlockedList(unlockedSkins);
+    persistProfileState();
+    syncEquippedSkinUI();
+    return newlyUnlocked;
+  }
+
   function updateSyncUI(statusMsg = '', isError = false) {
     const signedIn = Boolean(authUser);
     syncDot?.classList.toggle('linked', signedIn);
@@ -363,11 +504,16 @@
       if (saved.avatar) {
         selectedAvatar = normalizeAvatar(saved.avatar);
       }
+      unlockedSkins = normalizeUnlockedList(saved.unlockedSkins);
+      selectedSkin = unlockedSkins.includes(saved.selectedSkin) ? saved.selectedSkin : 'volt';
+      const loggedAiWins = loadHistory().filter((f) => f && f.mode === 'VS AI' && f.won).length;
+      aiWins = Math.max(typeof saved.aiWins === 'number' ? saved.aiWins : 0, loggedAiWins);
       if (typeof saved.syncUpdatedAt === 'number') syncUpdatedAt = saved.syncUpdatedAt;
       if (typeof saved.localProfileEditedAt === 'number') localProfileEditedAt = saved.localProfileEditedAt;
     } catch (_) {}
     playerNameInput.value = localName;
     syncSelectedAvatarUI();
+    syncEquippedSkinUI();
     renderAvatarPicker();
     updateSyncUI();
   }
@@ -380,6 +526,9 @@
         JSON.stringify({
           name: localName,
           avatar: selectedAvatar,
+          unlockedSkins,
+          selectedSkin,
+          aiWins,
           syncUpdatedAt,
           localProfileEditedAt,
         })
@@ -392,6 +541,7 @@
       localProfileEditedAt = Date.now();
     }
     persistProfileState();
+    syncEquippedSkinUI();
     if (!authUser) return;
     if (opts.immediateCloud) {
       clearTimeout(syncDebounceTimer);
@@ -720,6 +870,34 @@
     await pullCloudProfile({ quiet: false });
   });
 
+  function closeSkinModal() {
+    skinModal?.classList.add('hidden');
+  }
+
+  btnOpenSkins?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    syncEquippedSkinUI();
+    renderSkinGrid();
+    skinModal?.classList.remove('hidden');
+  });
+
+  btnCloseSkinModal?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    closeSkinModal();
+  });
+
+  btnDoneSkinModal?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    closeSkinModal();
+  });
+
+  skinModal?.addEventListener('click', (e) => {
+    if (e.target === skinModal) closeSkinModal();
+  });
+
   playerNameInput.addEventListener('input', () => saveProfile({ debounceCloud: true }));
   btnClearHistory?.addEventListener('click', () => {
     audio.unlock();
@@ -753,6 +931,7 @@
     onPeerReady: (info) => {
       opponentName = (info.opponentName || 'CHALLENGER').toUpperCase();
       opponentAvatar = normalizeAvatar(info.opponentAvatar);
+      opponentSkin = normalizeSkin(info.opponentSkin);
       if (net.role === 'host') {
         startOnlineHostMatch();
       } else {
@@ -889,7 +1068,7 @@
           localName = (playerNameInput.value || 'CHALLENGER').trim().toUpperCase();
           saveProfile();
           try {
-            net.joinRoom(code, localName, selectedAvatar);
+            net.joinRoom(code, localName, selectedAvatar, selectedSkin);
           } catch (err) {
             joinStatus.classList.remove('hidden');
             joinStatusText.textContent = err.message;
@@ -1053,6 +1232,7 @@
     opponentName = `CPU (${aiDifficulty.toUpperCase()})`;
     opponentAvatar = 'mecha';
     renderer.setFlipPerspective(false);
+    syncActiveMatchSkins();
     initMatchHUD(localName, selectedAvatar, opponentName, opponentAvatar, false);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
@@ -1074,6 +1254,7 @@
     opponentName = 'PLAYER 2';
     opponentAvatar = 'blaze';
     renderer.setFlipPerspective(false);
+    syncActiveMatchSkins();
     initMatchHUD(localName, selectedAvatar, opponentName, opponentAvatar, false);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
@@ -1093,7 +1274,7 @@
         theme: selectedTheme,
         targetScore: selectedScore,
         ruleset: selectedRules,
-      }));
+      }), selectedSkin);
     } catch (err) {
       hostRoomBox.classList.remove('hidden');
       hostStatus.querySelector('span:last-child').textContent = err.message;
@@ -1137,7 +1318,7 @@
     saveProfile();
     const code = joinRoomInput.value;
     try {
-      net.joinRoom(code, localName, selectedAvatar);
+      net.joinRoom(code, localName, selectedAvatar, selectedSkin);
     } catch (err) {
       joinStatus.classList.remove('hidden');
       joinStatusText.textContent = err.message;
@@ -1253,6 +1434,7 @@
     localRematchWanted = false;
     remoteRematchWanted = false;
     renderer.setFlipPerspective(false);
+    syncActiveMatchSkins();
     initMatchHUD(`${localName} (YOU)`, selectedAvatar, opponentName, opponentAvatar, true, localName, opponentName);
     sim.resetMatch(selectedScore, selectedRules);
     sim.startCountdown(0);
@@ -1270,6 +1452,7 @@
     remoteRematchWanted = false;
     netTarget.valid = false;
     renderer.setFlipPerspective(true);
+    syncActiveMatchSkins();
     initMatchHUD(`${localName} (YOU)`, selectedAvatar, opponentName, opponentAvatar, true, opponentName, localName);
     sim.resetMatch(selectedScore, selectedRules);
     sim.phase = 'countdown';
@@ -1423,6 +1606,10 @@
     }
     keys.add(e.code);
     if (e.code === 'Escape') {
+      if (skinModal && !skinModal.classList.contains('hidden')) {
+        closeSkinModal();
+        return;
+      }
       if (avatarModal && !avatarModal.classList.contains('hidden')) {
         closeAvatarModal();
         return;
@@ -1596,6 +1783,53 @@
         won: gameMode === 'local' ? winnerNum === 1 : won,
         topSpeed: sim.stats.topSpeed,
       });
+
+      const unlockedNow = gameMode === 'ai' && won ? evaluateAiAchievements(oppScore) : [];
+      if (victoryUnlocks) {
+        if (unlockedNow.length > 0) {
+          const p1Color = (THEMES[selectedTheme] && THEMES[selectedTheme].p1) || '#00f3ff';
+          const initial = (localName || 'S').trim()[0] || 'S';
+          victoryUnlocks.innerHTML =
+            `<div class="victory-unlock-head">🏆 ${unlockedNow.length > 1 ? 'NEW STRIKER SKINS UNLOCKED!' : 'NEW STRIKER SKIN UNLOCKED!'}</div>` +
+            unlockedNow
+              .map((skinId) => {
+                const skin = STRIKER_SKINS[skinId];
+                const isEq = selectedSkin === skinId;
+                return `
+                  <div class="victory-unlock-row">
+                    <div class="victory-unlock-info">
+                      <canvas data-unlock-skin="${skinId}" width="42" height="42"></canvas>
+                      <div>
+                        <strong>${escapeHtml(skin.name)}</strong>
+                        <span>${escapeHtml(skin.requirement)}</span>
+                      </div>
+                    </div>
+                    <button type="button" class="neon-btn small primary victory-equip-btn" data-equip-skin="${skinId}">${isEq ? 'EQUIPPED' : 'EQUIP'}</button>
+                  </div>
+                `;
+              })
+              .join('');
+          victoryUnlocks.querySelectorAll('canvas[data-unlock-skin]').forEach((cv) => {
+            renderer.drawSkinPreview(cv, cv.dataset.unlockSkin, p1Color, initial);
+          });
+          victoryUnlocks.querySelectorAll('.victory-equip-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              audio.unlock();
+              audio.playClick();
+              selectedSkin = btn.dataset.equipSkin;
+              persistProfileState();
+              syncEquippedSkinUI();
+              victoryUnlocks.querySelectorAll('.victory-equip-btn').forEach((other) => {
+                other.textContent = other === btn ? 'EQUIPPED ✓' : 'EQUIP';
+              });
+            });
+          });
+          victoryUnlocks.classList.remove('hidden');
+        } else {
+          victoryUnlocks.classList.add('hidden');
+          victoryUnlocks.innerHTML = '';
+        }
+      }
     }
     victoryStats.innerHTML = `
       <div>TOP SPEED<br><strong>${sim.stats.topSpeed} px/s</strong></div>
