@@ -58,7 +58,7 @@ class NeonNetwork {
           host_name: (hostName || 'HOST').slice(0, 16),
           host_avatar: hostAvatar || 'volt',
           theme: cfg.theme || 'cyber',
-          target_score: cfg.targetScore || 7,
+          target_score: cfg.targetScore || 5,
           ruleset: cfg.ruleset || 'classic',
           status: 'waiting',
           updated_at: new Date().toISOString(),

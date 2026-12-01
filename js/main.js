@@ -89,7 +89,7 @@
   let gameMode = 'none'; // 'none' | 'ai' | 'local' | 'online_host' | 'online_guest'
   let aiDifficulty = 'easy';
   let selectedTheme = 'cyber';
-  let selectedScore = 7;
+  let selectedScore = 5;
   let selectedRules = 'classic';
   let paused = false;
   let localName = 'STRIKER';
@@ -166,7 +166,7 @@
   }
 
   function applyScoreSelection(val) {
-    selectedScore = parseInt(val, 10) || 7;
+    selectedScore = parseInt(val, 10) || 5;
     document.querySelectorAll('#scoreGroup .seg-btn').forEach((b) => {
       b.classList.toggle('active', parseInt(b.dataset.score, 10) === selectedScore);
     });
@@ -465,7 +465,7 @@
                   <span>${getAvatarIcon(r.host_avatar)} ${escapeHtml(r.host_name)}</span>
                   <span class="room-item-code">#${escapeHtml(r.code)}</span>
                 </div>
-                <div class="room-item-meta">TO ${Number(r.target_score) || 7} • ${modeTxt}</div>
+                <div class="room-item-meta">${Number(r.target_score) || 5} TO WIN • ${modeTxt}</div>
               </div>
               ${actionHtml}
             </div>
@@ -879,7 +879,7 @@
     topAvatarBadge.textContent = getAvatarIcon(topAv);
     p1GoalLabel = goalP1;
     p2GoalLabel = goalP2;
-    targetScoreLabel.textContent = `TO ${selectedScore}`;
+    targetScoreLabel.textContent = `${selectedScore} TO WIN`;
     quickChatWrap.classList.remove('hidden');
     emoteBar.classList.add('hidden');
     btnToggleChat.classList.remove('active');

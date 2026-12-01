@@ -162,6 +162,8 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--gold);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Up & Down Arena Player Avatar Badges */
@@ -274,6 +276,8 @@ html, body {
   background: rgba(0, 255, 170, 0.08);
   border: 1px solid rgba(0, 255, 170, 0.35);
   color: #5dffb8;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .net-dot {
@@ -1714,6 +1718,22 @@ input[type="text"]:focus {
   .brand-mini span {
     font-size: 0.74rem;
     letter-spacing: 0.1em;
+  }
+
+  .hud-controls {
+    gap: 5px;
+  }
+
+  .target-pill,
+  .net-badge {
+    padding: 3px 7px;
+    font-size: 0.64rem;
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.9rem;
   }
 
   .creator-footer {
