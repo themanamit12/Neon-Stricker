@@ -21,6 +21,101 @@ class NeonNetwork {
     this.heartbeatInterval = null;
     this.txSeq = 0;
     this.rxSeq = 0;
+    this._sb = null;
+  }
+
+  _getSupabase() {
+    if (this._sb) return this._sb;
+    if (typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {
+      this._sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: {
+          flowType: 'pkce',
+          detectSessionInUrl: true,
+          persistSession: true,
+          autoRefreshToken: true,
+        },
+      });
+    }
+    return this._sb;
+  }
+
+  async initAuthListener(onAuthChange) {
+    const sb = this._getSupabase();
+    if (!sb) return null;
+
+    sb.auth.onAuthStateChange((event, session) => {
+      onAuthChange?.(event, session);
+    });
+
+    const { data, error } = await sb.auth.getSession();
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('code') || params.has('error') || params.has('error_description')) {
+      const errMsg = params.get('error_description') || params.get('error');
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('code');
+      cleanUrl.searchParams.delete('state');
+      cleanUrl.searchParams.delete('error');
+      cleanUrl.searchParams.delete('error_description');
+      window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      if (errMsg) {
+        onAuthChange?.('AUTH_ERROR', null, errMsg);
+      }
+    }
+    if (error) {
+      onAuthChange?.('AUTH_ERROR', null, error.message);
+      return null;
+    }
+    return data?.session || null;
+  }
+
+  async signInWithGoogle() {
+    const sb = this._getSupabase();
+    if (!sb) {
+      throw new Error('Auth SDK failed to load. Check internet connection.');
+    }
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
+    });
+    if (error) throw error;
+  }
+
+  async signOutGoogle() {
+    const sb = this._getSupabase();
+    if (!sb) return;
+    await sb.auth.signOut();
+  }
+
+  async fetchCloudProfile(userId) {
+    const sb = this._getSupabase();
+    if (!sb || !userId) return null;
+    const { data, error } = await sb
+      .from('neon_striker_profiles')
+      .select('user_id, nickname, avatar, history, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message || 'Unable to load cloud profile');
+    return data || null;
+  }
+
+  async upsertCloudProfile({ userId, nickname, avatar, history }) {
+    const sb = this._getSupabase();
+    if (!sb || !userId) return null;
+    const payload = {
+      user_id: userId,
+      nickname: (nickname || 'STRIKER').slice(0, 16),
+      avatar: avatar || 'volt',
+      history: Array.isArray(history) ? history.slice(0, 30) : [],
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await sb
+      .from('neon_striker_profiles')
+      .upsert(payload, { onConflict: 'user_id' })
+      .select('user_id, nickname, avatar, history, updated_at')
+      .single();
+    if (error) throw new Error(error.message || 'Unable to save cloud profile');
+    return data || null;
   }
 
   _supabaseHeaders(extra = {}) {

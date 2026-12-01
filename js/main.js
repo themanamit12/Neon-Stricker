@@ -51,6 +51,11 @@
   const btnResetAvatar = document.getElementById('btnResetAvatar');
   const avatarUploadStatus = document.getElementById('avatarUploadStatus');
   const avatarPicker = document.getElementById('avatarPicker');
+  const btnQuickSync = document.getElementById('btnQuickSync');
+  const btnGoogleSignIn = document.getElementById('btnGoogleSignIn');
+  const btnGoogleSignOut = document.getElementById('btnGoogleSignOut');
+  const syncDot = document.getElementById('syncDot');
+  const syncSummaryText = document.getElementById('syncSummaryText');
   const careerPill = document.getElementById('careerPill');
   const historySummary = document.getElementById('historySummary');
   const historyList = document.getElementById('historyList');
@@ -103,6 +108,11 @@
   let paused = false;
   let localName = 'STRIKER';
   let selectedAvatar = 'volt';
+  let authUser = null;
+  let syncUpdatedAt = 0;
+  let localProfileEditedAt = 0;
+  let syncDebounceTimer = null;
+  let syncBusy = false;
   let opponentName = 'CPU';
   let opponentAvatar = 'mecha';
   let p1GoalLabel = 'PLAYER 1';
@@ -311,6 +321,39 @@
     avatarModal?.classList.add('hidden');
   }
 
+  function updateSyncUI(statusMsg = '', isError = false) {
+    const signedIn = Boolean(authUser);
+    syncDot?.classList.toggle('linked', signedIn);
+    btnQuickSync?.classList.toggle('hidden', !signedIn);
+    btnGoogleSignIn?.classList.toggle('hidden', signedIn);
+    btnGoogleSignOut?.classList.toggle('hidden', !signedIn);
+
+    if (syncSummaryText) {
+      if (statusMsg) {
+        syncSummaryText.textContent = statusMsg;
+      } else if (signedIn) {
+        syncSummaryText.textContent = `Synced • ${authUser.email || authUser.user_metadata?.full_name || 'Google'}`;
+      } else {
+        syncSummaryText.textContent = 'Sign in with Google to sync devices';
+      }
+      syncSummaryText.classList.toggle('error', isError);
+    }
+  }
+
+  function mergeHistories(localList, cloudList) {
+    const map = new Map();
+    for (const item of [...(Array.isArray(cloudList) ? cloudList : []), ...(Array.isArray(localList) ? localList : [])]) {
+      if (!item || typeof item !== 'object') continue;
+      const key = `${item.ts || 0}|${item.mode || ''}|${item.myScore ?? ''}|${item.oppScore ?? ''}|${item.oppName || ''}`;
+      if (!map.has(key)) {
+        map.set(key, item);
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+      .slice(0, 30);
+  }
+
   function loadProfile() {
     try {
       const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
@@ -320,17 +363,156 @@
       if (saved.avatar) {
         selectedAvatar = normalizeAvatar(saved.avatar);
       }
+      if (typeof saved.syncUpdatedAt === 'number') syncUpdatedAt = saved.syncUpdatedAt;
+      if (typeof saved.localProfileEditedAt === 'number') localProfileEditedAt = saved.localProfileEditedAt;
     } catch (_) {}
     playerNameInput.value = localName;
     syncSelectedAvatarUI();
     renderAvatarPicker();
+    updateSyncUI();
   }
 
-  function saveProfile() {
+  function persistProfileState() {
     localName = (playerNameInput.value || 'STRIKER').trim().toUpperCase().slice(0, 12) || 'STRIKER';
     try {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: localName, avatar: selectedAvatar }));
+      localStorage.setItem(
+        PROFILE_KEY,
+        JSON.stringify({
+          name: localName,
+          avatar: selectedAvatar,
+          syncUpdatedAt,
+          localProfileEditedAt,
+        })
+      );
     } catch (_) {}
+  }
+
+  function saveProfile(opts = {}) {
+    if (opts.markEdited !== false) {
+      localProfileEditedAt = Date.now();
+    }
+    persistProfileState();
+    if (!authUser) return;
+    if (opts.immediateCloud) {
+      clearTimeout(syncDebounceTimer);
+      pushCloudProfile({ quiet: true });
+    } else if (opts.debounceCloud) {
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => {
+        pushCloudProfile({ quiet: true });
+      }, 900);
+    }
+  }
+
+  async function pushCloudProfile(opts = {}) {
+    if (!authUser || syncBusy) return false;
+    syncBusy = true;
+    try {
+      const row = await net.upsertCloudProfile({
+        userId: authUser.id,
+        nickname: localName,
+        avatar: selectedAvatar,
+        history: loadHistory(),
+      });
+      if (row && row.updated_at) {
+        syncUpdatedAt = Date.parse(row.updated_at) || Date.now();
+        localProfileEditedAt = syncUpdatedAt;
+        persistProfileState();
+      }
+      updateSyncUI(`Synced • ${authUser.email || 'Google'} ✓`);
+      return true;
+    } catch (err) {
+      if (!opts.quiet) {
+        updateSyncUI(err.message || 'Cloud sync failed.', true);
+      }
+      return false;
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  async function pullCloudProfile(opts = {}) {
+    if (!authUser || syncBusy) return null;
+    syncBusy = true;
+    try {
+      const row = await net.fetchCloudProfile(authUser.id);
+      if (!row) {
+        // First time this Google account signs in: seed nickname from Google if still default, then create cloud profile
+        const metaName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || '';
+        if (localName === 'STRIKER' && metaName) {
+          localName = metaName.replace(/[^A-Za-z0-9 _-]/g, '').trim().toUpperCase().slice(0, 12) || 'STRIKER';
+          playerNameInput.value = localName;
+        }
+        const created = await net.upsertCloudProfile({
+          userId: authUser.id,
+          nickname: localName,
+          avatar: selectedAvatar,
+          history: loadHistory(),
+        });
+        if (created && created.updated_at) {
+          syncUpdatedAt = Date.parse(created.updated_at) || Date.now();
+          localProfileEditedAt = syncUpdatedAt;
+        }
+        persistProfileState();
+        syncSelectedAvatarUI();
+        updateSyncUI(`Synced • ${authUser.email || 'Google'} ✓`);
+        return created;
+      }
+
+      const cloudTs = Date.parse(row.updated_at) || Date.now();
+      const cloudHist = Array.isArray(row.history) ? row.history : [];
+      const localHist = loadHistory();
+      const mergedHist = mergeHistories(localHist, cloudHist);
+      const fightKey = (item) =>
+        `${item?.ts || 0}|${item?.mode || ''}|${item?.myScore ?? ''}|${item?.oppScore ?? ''}|${item?.oppName || ''}`;
+      const cloudKeys = new Set(cloudHist.map(fightKey));
+      const hasUnsavedMergedFight = mergedHist.some((item) => !cloudKeys.has(fightKey(item)));
+      const firstDeviceSync = syncUpdatedAt === 0;
+      const hasNewerLocalProfile = !firstDeviceSync && localProfileEditedAt > Math.max(syncUpdatedAt, cloudTs);
+
+      if (firstDeviceSync || cloudTs > Math.max(syncUpdatedAt, localProfileEditedAt)) {
+        if (row.nickname) {
+          localName = String(row.nickname).trim().toUpperCase().slice(0, 12) || 'STRIKER';
+          playerNameInput.value = localName;
+        }
+        if (row.avatar) {
+          selectedAvatar = normalizeAvatar(row.avatar);
+        }
+        localProfileEditedAt = cloudTs;
+      }
+
+      syncUpdatedAt = cloudTs;
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(mergedHist));
+      } catch (_) {}
+
+      persistProfileState();
+      syncSelectedAvatarUI();
+      renderAvatarPicker();
+      renderFightHistory();
+
+      if (hasUnsavedMergedFight || hasNewerLocalProfile) {
+        const pushedRow = await net.upsertCloudProfile({
+          userId: authUser.id,
+          nickname: localName,
+          avatar: selectedAvatar,
+          history: mergedHist,
+        });
+        if (pushedRow && pushedRow.updated_at) {
+          syncUpdatedAt = Date.parse(pushedRow.updated_at) || Date.now();
+          localProfileEditedAt = syncUpdatedAt;
+          persistProfileState();
+        }
+      }
+
+      updateSyncUI(`Synced • ${authUser.email || 'Google'} ✓`);
+      return row;
+    } catch (err) {
+      if (!opts.quiet) updateSyncUI(err.message || 'Unable to sync right now.', true);
+      return null;
+    } finally {
+      syncBusy = false;
+    }
   }
 
   function renderAvatarPicker() {
@@ -351,7 +533,7 @@
         audio.playClick();
         selectedAvatar = btn.dataset.avatar;
         syncSelectedAvatarUI();
-        saveProfile();
+        saveProfile({ immediateCloud: true });
         renderAvatarPicker();
         if (avatarUploadStatus) {
           avatarUploadStatus.textContent = 'Choose a neon icon or upload any image';
@@ -435,6 +617,9 @@
       localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
     } catch (_) {}
     renderFightHistory();
+    if (authUser) {
+      pushCloudProfile({ quiet: true });
+    }
   }
 
   btnToggleAvatars?.addEventListener('click', () => {
@@ -483,7 +668,7 @@
       const dataUrl = await processAvatarImage(file);
       selectedAvatar = dataUrl;
       syncSelectedAvatarUI();
-      saveProfile();
+      saveProfile({ immediateCloud: true });
       renderAvatarPicker();
       if (avatarUploadStatus) avatarUploadStatus.textContent = 'Custom photo saved!';
     } catch (err) {
@@ -498,12 +683,44 @@
     audio.playClick();
     selectedAvatar = 'volt';
     syncSelectedAvatarUI();
-    saveProfile();
+    saveProfile({ immediateCloud: true });
     renderAvatarPicker();
     if (avatarUploadStatus) avatarUploadStatus.textContent = 'Reverted to VOLT icon';
   });
 
-  playerNameInput.addEventListener('input', saveProfile);
+  // Google Sign-In & Cloud Sync Listeners
+  btnGoogleSignIn?.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playClick();
+    btnGoogleSignIn.disabled = true;
+    updateSyncUI('Opening Google Sign-In...');
+    try {
+      await net.signInWithGoogle();
+    } catch (err) {
+      updateSyncUI(err.message || 'Google Sign-In failed.', true);
+      btnGoogleSignIn.disabled = false;
+    }
+  });
+
+  btnGoogleSignOut?.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playClick();
+    clearTimeout(syncDebounceTimer);
+    await net.signOutGoogle();
+    authUser = null;
+    syncUpdatedAt = 0;
+    persistProfileState();
+    updateSyncUI('Signed out. Local data kept on this device.');
+  });
+
+  btnQuickSync?.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playClick();
+    updateSyncUI('Syncing...');
+    await pullCloudProfile({ quiet: false });
+  });
+
+  playerNameInput.addEventListener('input', () => saveProfile({ debounceCloud: true }));
   btnClearHistory?.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
@@ -511,6 +728,9 @@
       localStorage.removeItem(HISTORY_KEY);
     } catch (_) {}
     renderFightHistory();
+    if (authUser) {
+      pushCloudProfile({ quiet: true });
+    }
   });
 
   // Network setup
@@ -594,6 +814,25 @@
   handleResize();
   loadProfile();
   renderFightHistory();
+  window.addEventListener('pageshow', () => {
+    if (btnGoogleSignIn) btnGoogleSignIn.disabled = false;
+  });
+
+  net.initAuthListener((event, session, errMsg) => {
+    if (btnGoogleSignIn) btnGoogleSignIn.disabled = false;
+    if (event === 'AUTH_ERROR') {
+      updateSyncUI(errMsg || 'Google Sign-In error.', true);
+      return;
+    }
+    const nextUser = session?.user || null;
+    const userChanged = nextUser?.id !== authUser?.id;
+    authUser = nextUser;
+    if (authUser && (userChanged || event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+      pullCloudProfile({ quiet: true });
+    } else if (!authUser) {
+      updateSyncUI();
+    }
+  });
   startAttractDemo();
 
   // Open Room Directory Rendering & Auto-Refresh

@@ -20,8 +20,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
-  <!-- PeerJS for Serverless WebRTC Online PvP -->
+  <!-- PeerJS for Serverless WebRTC Online PvP & Supabase JS for Google Sign-In Cloud Sync -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 </head>
 <body>
   <div id="app">
@@ -144,7 +145,7 @@
           </button>
         </div>
 
-        <!-- Pilot Identity Bar (Nickname + Saved Avatar + Record) -->
+        <!-- Pilot Identity Bar (Nickname + Saved Avatar + Record + Cloud Sync) -->
         <div class="profile-card">
           <div class="profile-main">
             <button class="avatar-btn" id="btnToggleAvatars" title="Choose or Upload Avatar">
@@ -156,6 +157,20 @@
               <input type="text" id="playerNameInput" maxlength="12" value="STRIKER" placeholder="NICKNAME" />
             </div>
             <div class="career-pill" id="careerPill" title="Saved Fight Record">0W - 0L</div>
+          </div>
+          <div class="profile-sync-bar">
+            <div class="sync-badge-info">
+              <span class="sync-dot" id="syncDot"></span>
+              <span id="syncSummaryText">Sign in with Google to sync devices</span>
+            </div>
+            <div class="sync-bar-actions">
+              <button type="button" class="sync-mini-btn hidden" id="btnQuickSync" title="Sync Now">↻</button>
+              <button type="button" class="sync-mini-btn google-btn" id="btnGoogleSignIn">
+                <span class="g-badge">G</span>
+                <span>SIGN IN</span>
+              </button>
+              <button type="button" class="sync-mini-btn hidden" id="btnGoogleSignOut">SIGN OUT</button>
+            </div>
           </div>
         </div>
 
