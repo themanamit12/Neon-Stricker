@@ -147,7 +147,7 @@
         <!-- Pilot Identity Bar (Nickname + Saved Avatar + Record) -->
         <div class="profile-card">
           <div class="profile-main">
-            <button class="avatar-btn" id="btnToggleAvatars" title="Choose Avatar">
+            <button class="avatar-btn" id="btnToggleAvatars" title="Choose or Upload Avatar">
               <span id="selectedAvatarIcon">⚡</span>
               <span class="avatar-edit-dot">✎</span>
             </button>
@@ -157,7 +157,6 @@
             </div>
             <div class="career-pill" id="careerPill" title="Saved Fight Record">0W - 0L</div>
           </div>
-          <div class="avatar-picker hidden" id="avatarPicker"></div>
         </div>
 
         <!-- Mode Selector Cards -->
@@ -368,6 +367,36 @@
             <span>@amit.kumar.podar</span>
           </a>
         </footer>
+      </div>
+    </div>
+
+    <!-- Avatar Selection & Custom Photo Upload Popup -->
+    <div class="modal-backdrop hidden" id="avatarModal">
+      <div class="glass-panel avatar-modal-panel" role="dialog" aria-modal="true" aria-label="Choose Pilot Avatar">
+        <div class="avatar-modal-head">
+          <div>
+            <div class="title-eyebrow">PILOT IDENTITY</div>
+            <h2 class="avatar-modal-title">CHOOSE AVATAR</h2>
+          </div>
+          <button type="button" class="icon-btn" id="btnCloseAvatarModal" title="Close">✕</button>
+        </div>
+
+        <div class="avatar-preview-card">
+          <div class="avatar-preview-ring" id="avatarModalPreview">⚡</div>
+          <div class="avatar-preview-meta">
+            <div class="avatar-preview-label" id="avatarPreviewLabel">VOLT</div>
+            <div class="avatar-upload-actions">
+              <input type="file" id="avatarFileInput" accept="image/*" class="hidden" />
+              <button type="button" class="neon-btn small primary" id="btnUploadAvatar">📷 UPLOAD PHOTO</button>
+              <button type="button" class="neon-btn small ghost hidden" id="btnResetAvatar">RESET</button>
+            </div>
+            <div class="avatar-upload-status" id="avatarUploadStatus">Choose a neon icon or upload any image</div>
+          </div>
+        </div>
+
+        <div class="avatar-picker" id="avatarPicker"></div>
+
+        <button type="button" class="neon-btn primary full avatar-done-btn" id="btnDoneAvatarModal">DONE</button>
       </div>
     </div>
 

@@ -198,6 +198,8 @@ html, body {
   display: grid;
   place-items: center;
   font-size: 1rem;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .arena-name {
@@ -677,6 +679,7 @@ html, body {
   place-items: center;
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   font-size: 1.05rem;
+  overflow: hidden;
   flex-shrink: 0;
 }
 
@@ -841,6 +844,33 @@ html, body {
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
+#selectedAvatarIcon {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.inline-av {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  overflow: hidden;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
 .avatar-btn:hover {
   transform: scale(1.04);
   box-shadow: 0 0 22px rgba(0, 243, 255, 0.45);
@@ -899,9 +929,95 @@ html, body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 12px;
+}
+
+/* Avatar Popup Modal */
+#avatarModal {
+  z-index: 30;
+}
+
+.avatar-modal-panel {
+  max-width: 430px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.avatar-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.avatar-modal-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow: 0 0 14px rgba(0, 243, 255, 0.45);
+}
+
+.avatar-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(4, 9, 20, 0.85);
+  border: 1px solid rgba(0, 243, 255, 0.28);
+}
+
+.avatar-preview-ring {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  border: 2px solid var(--cyan);
+  background: radial-gradient(circle at 30% 30%, rgba(0, 243, 255, 0.24), rgba(8, 15, 34, 0.96));
+  box-shadow: 0 0 20px rgba(0, 243, 255, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: 2.2rem;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar-preview-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.avatar-preview-label {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+}
+
+.avatar-upload-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-upload-actions .neon-btn.ghost {
+  margin-top: 0;
+}
+
+.avatar-upload-status {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+
+.avatar-done-btn {
+  margin-top: 4px;
 }
 
 .avatar-opt {

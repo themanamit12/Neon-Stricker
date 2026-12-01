@@ -41,6 +41,15 @@
   const playerNameInput = document.getElementById('playerNameInput');
   const btnToggleAvatars = document.getElementById('btnToggleAvatars');
   const selectedAvatarIcon = document.getElementById('selectedAvatarIcon');
+  const avatarModal = document.getElementById('avatarModal');
+  const btnCloseAvatarModal = document.getElementById('btnCloseAvatarModal');
+  const btnDoneAvatarModal = document.getElementById('btnDoneAvatarModal');
+  const avatarModalPreview = document.getElementById('avatarModalPreview');
+  const avatarPreviewLabel = document.getElementById('avatarPreviewLabel');
+  const avatarFileInput = document.getElementById('avatarFileInput');
+  const btnUploadAvatar = document.getElementById('btnUploadAvatar');
+  const btnResetAvatar = document.getElementById('btnResetAvatar');
+  const avatarUploadStatus = document.getElementById('avatarUploadStatus');
   const avatarPicker = document.getElementById('avatarPicker');
   const careerPill = document.getElementById('careerPill');
   const historySummary = document.getElementById('historySummary');
@@ -196,16 +205,110 @@
     btnToggleChat.classList.remove('active');
     botNameTag.textContent = 'DEMO 1';
     topNameTag.textContent = 'DEMO 2';
-    botAvatarBadge.textContent = '⚡';
-    topAvatarBadge.textContent = '🤖';
+    setAvatarElement(botAvatarBadge, 'volt');
+    setAvatarElement(topAvatarBadge, 'mecha');
     p1GoalLabel = 'DEMO 1';
     p2GoalLabel = 'DEMO 2';
     targetScoreLabel.textContent = 'ATTRACT';
   }
 
   // --- Player Identity & Fight History Persistence ---
+  function isCustomImageAvatar(av) {
+    return (
+      typeof av === 'string' &&
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(av) &&
+      av.length <= 45000
+    );
+  }
+
+  function normalizeAvatar(val) {
+    if (isCustomImageAvatar(val)) return val;
+    if (typeof val === 'string' && AVATARS[val]) return val;
+    return 'volt';
+  }
+
   function getAvatarIcon(id) {
     return (AVATARS[id] && AVATARS[id].icon) || AVATARS.volt.icon;
+  }
+
+  function getAvatarHtml(av) {
+    const clean = normalizeAvatar(av);
+    if (isCustomImageAvatar(clean)) {
+      return `<img class="avatar-img" src="${clean}" alt="Avatar" />`;
+    }
+    return getAvatarIcon(clean);
+  }
+
+  function setAvatarElement(el, av) {
+    if (!el) return;
+    const clean = normalizeAvatar(av);
+    if (isCustomImageAvatar(clean)) {
+      el.innerHTML = `<img class="avatar-img" src="${clean}" alt="Avatar" />`;
+    } else {
+      el.textContent = getAvatarIcon(clean);
+    }
+  }
+
+  function processAvatarImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('Please select a valid image file.'));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const size = 96;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const natW = img.naturalWidth || img.width;
+        const natH = img.naturalHeight || img.height;
+        const side = Math.min(natW, natH);
+        const sx = (natW - side) / 2;
+        const sy = (natH - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+        let dataUrl = c.toDataURL('image/webp', 0.78);
+        if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 26000) {
+          dataUrl = c.toDataURL('image/jpeg', 0.75);
+        }
+        if (dataUrl.length > 42000) {
+          dataUrl = c.toDataURL('image/jpeg', 0.55);
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not decode selected image.'));
+      };
+      img.src = url;
+    });
+  }
+
+  function syncSelectedAvatarUI() {
+    selectedAvatar = normalizeAvatar(selectedAvatar);
+    setAvatarElement(selectedAvatarIcon, selectedAvatar);
+    setAvatarElement(avatarModalPreview, selectedAvatar);
+
+    const isCustom = isCustomImageAvatar(selectedAvatar);
+    if (avatarPreviewLabel) {
+      avatarPreviewLabel.textContent = isCustom
+        ? 'CUSTOM PHOTO'
+        : (AVATARS[selectedAvatar] && AVATARS[selectedAvatar].label) || 'VOLT';
+    }
+    if (btnResetAvatar) {
+      btnResetAvatar.classList.toggle('hidden', !isCustom);
+    }
+    if (gameMode === 'ai' || gameMode === 'local') {
+      setAvatarElement(botAvatarBadge, selectedAvatar);
+    }
+  }
+
+  function closeAvatarModal() {
+    avatarModal?.classList.add('hidden');
   }
 
   function loadProfile() {
@@ -214,12 +317,12 @@
       if (saved.name && typeof saved.name === 'string') {
         localName = saved.name.trim().toUpperCase().slice(0, 12) || 'STRIKER';
       }
-      if (saved.avatar && AVATARS[saved.avatar]) {
-        selectedAvatar = saved.avatar;
+      if (saved.avatar) {
+        selectedAvatar = normalizeAvatar(saved.avatar);
       }
     } catch (_) {}
     playerNameInput.value = localName;
-    selectedAvatarIcon.textContent = getAvatarIcon(selectedAvatar);
+    syncSelectedAvatarUI();
     renderAvatarPicker();
   }
 
@@ -247,10 +350,12 @@
         audio.unlock();
         audio.playClick();
         selectedAvatar = btn.dataset.avatar;
-        selectedAvatarIcon.textContent = getAvatarIcon(selectedAvatar);
+        syncSelectedAvatarUI();
         saveProfile();
         renderAvatarPicker();
-        avatarPicker.classList.add('hidden');
+        if (avatarUploadStatus) {
+          avatarUploadStatus.textContent = 'Choose a neon icon or upload any image';
+        }
       });
     });
   }
@@ -305,9 +410,11 @@
           <div class="history-item">
             <div>
               <div class="hist-players">
-                <span>${getAvatarIcon(f.myAvatar)} ${escapeHtml(f.myName)}</span>
+                <span class="inline-av">${getAvatarHtml(f.myAvatar)}</span>
+                <span>${escapeHtml(f.myName)}</span>
                 <span style="color:var(--text-dim)">vs</span>
-                <span>${getAvatarIcon(f.oppAvatar)} ${escapeHtml(f.oppName)}</span>
+                <span class="inline-av">${getAvatarHtml(f.oppAvatar)}</span>
+                <span>${escapeHtml(f.oppName)}</span>
               </div>
               <div class="hist-meta">${escapeHtml(f.mode)} • ${escapeHtml(f.ruleset.toUpperCase())} • ${formatAgo(f.ts)}</div>
             </div>
@@ -333,7 +440,67 @@
   btnToggleAvatars?.addEventListener('click', () => {
     audio.unlock();
     audio.playClick();
-    avatarPicker.classList.toggle('hidden');
+    syncSelectedAvatarUI();
+    renderAvatarPicker();
+    if (avatarUploadStatus) {
+      avatarUploadStatus.textContent = isCustomImageAvatar(selectedAvatar)
+        ? 'Custom photo active'
+        : 'Choose a neon icon or upload any image';
+    }
+    avatarModal?.classList.remove('hidden');
+  });
+
+  btnCloseAvatarModal?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    closeAvatarModal();
+  });
+
+  btnDoneAvatarModal?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    saveProfile();
+    closeAvatarModal();
+  });
+
+  avatarModal?.addEventListener('click', (e) => {
+    if (e.target === avatarModal) {
+      closeAvatarModal();
+    }
+  });
+
+  btnUploadAvatar?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    avatarFileInput?.click();
+  });
+
+  avatarFileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (avatarUploadStatus) avatarUploadStatus.textContent = 'Processing image...';
+    try {
+      const dataUrl = await processAvatarImage(file);
+      selectedAvatar = dataUrl;
+      syncSelectedAvatarUI();
+      saveProfile();
+      renderAvatarPicker();
+      if (avatarUploadStatus) avatarUploadStatus.textContent = 'Custom photo saved!';
+    } catch (err) {
+      if (avatarUploadStatus) avatarUploadStatus.textContent = err.message || 'Upload failed.';
+    } finally {
+      avatarFileInput.value = '';
+    }
+  });
+
+  btnResetAvatar?.addEventListener('click', () => {
+    audio.unlock();
+    audio.playClick();
+    selectedAvatar = 'volt';
+    syncSelectedAvatarUI();
+    saveProfile();
+    renderAvatarPicker();
+    if (avatarUploadStatus) avatarUploadStatus.textContent = 'Reverted to VOLT icon';
   });
 
   playerNameInput.addEventListener('input', saveProfile);
@@ -365,7 +532,7 @@
     },
     onPeerReady: (info) => {
       opponentName = (info.opponentName || 'CHALLENGER').toUpperCase();
-      opponentAvatar = AVATARS[info.opponentAvatar] ? info.opponentAvatar : 'volt';
+      opponentAvatar = normalizeAvatar(info.opponentAvatar);
       if (net.role === 'host') {
         startOnlineHostMatch();
       } else {
@@ -462,7 +629,8 @@
               <div class="room-item-info">
                 <div class="room-item-top">
                   <span class="sw-dot" style="background:${themeCol};box-shadow:0 0 8px ${themeCol};display:inline-block;width:8px;height:8px;border-radius:50%;"></span>
-                  <span>${getAvatarIcon(r.host_avatar)} ${escapeHtml(r.host_name)}</span>
+                  <span class="inline-av">${getAvatarHtml(r.host_avatar)}</span>
+                  <span>${escapeHtml(r.host_name)}</span>
                   <span class="room-item-code">#${escapeHtml(r.code)}</span>
                 </div>
                 <div class="room-item-meta">${Number(r.target_score) || 5} TO WIN • ${modeTxt}</div>
@@ -875,8 +1043,8 @@
   function initMatchHUD(botLabel, botAv, topLabel, topAv, isOnline, goalP1 = botLabel, goalP2 = topLabel) {
     botNameTag.textContent = botLabel;
     topNameTag.textContent = topLabel;
-    botAvatarBadge.textContent = getAvatarIcon(botAv);
-    topAvatarBadge.textContent = getAvatarIcon(topAv);
+    setAvatarElement(botAvatarBadge, botAv);
+    setAvatarElement(topAvatarBadge, topAv);
     p1GoalLabel = goalP1;
     p2GoalLabel = goalP2;
     targetScoreLabel.textContent = `${selectedScore} TO WIN`;
@@ -1015,8 +1183,12 @@
       return;
     }
     keys.add(e.code);
-    if (e.code === 'Escape' && gameMode !== 'none') {
-      btnMenu.click();
+    if (e.code === 'Escape') {
+      if (avatarModal && !avatarModal.classList.contains('hidden')) {
+        closeAvatarModal();
+        return;
+      }
+      if (gameMode !== 'none') btnMenu.click();
     }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1110,12 +1282,12 @@
 
   function showEmoteToast(text, opts = {}) {
     const sender = opts.sender || 'SYSTEM';
-    const avIcon = opts.avatar ? getAvatarIcon(opts.avatar) : '💬';
+    const avHtml = opts.avatar ? getAvatarHtml(opts.avatar) : '💬';
     const isOpp = Boolean(opts.isOpponent);
 
     emoteToast.classList.toggle('from-opp', isOpp);
     emoteToast.innerHTML = `
-      <span class="toast-av">${avIcon}</span>
+      <span class="toast-av">${avHtml}</span>
       <span class="toast-body">
         <span class="toast-sender">${escapeHtml(sender)}</span>
         <span class="toast-msg">${escapeHtml(text)}</span>
